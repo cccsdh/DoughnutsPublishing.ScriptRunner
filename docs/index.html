@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dnp.ScriptRunner – SQL Script Runner &amp; Migration Tool for .NET</title>
-  <meta name="description" content="Free, open-source SQL script runner and migration tool for PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite. Run SQL scripts from an interactive UI, the command line and CI/CD, or your own .NET code, with a migration journal and schema create scripts.">
-  <meta name="keywords" content="SQL script runner, run SQL scripts, run SQL scripts command line, run SQL scripts from C#, execute SQL files .NET, multi-database script runner, database script runner, SQL script executor, database migration tool, CI/CD database deployment, generate create script from database, schema DDL generator, PostgreSQL script runner, SQL Server script runner, MySQL script runner, Oracle script runner, DB2 script runner, SQLite script runner, .NET library, .NET 10">
+  <meta name="description" content="Free, open-source SQL script runner and migration tool for PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite. Run SQL scripts from an interactive UI, the command line and CI/CD, or your own .NET code, with a migration journal and schema create scripts.">
+  <meta name="keywords" content="SQL script runner, run SQL scripts, run SQL scripts command line, run SQL scripts from C#, execute SQL files .NET, multi-database script runner, database script runner, SQL script executor, database migration tool, CI/CD database deployment, generate create script from database, schema DDL generator, PostgreSQL script runner, SQL Server script runner, MySQL script runner, Oracle script runner, DB2 script runner, Firebird script runner, DuckDB script runner, SQLite script runner, .NET library, .NET 10">
   <meta name="author" content="S. Doug Hunt">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/">
@@ -16,14 +16,14 @@
   <meta property="og:site_name" content="ScriptRunner">
   <meta property="og:url" content="https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/">
   <meta property="og:title" content="Dnp.ScriptRunner – SQL Script Runner &amp; Migration Tool for 6 Databases">
-  <meta property="og:description" content="Free, open-source SQL script runner for PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite. Run scripts interactively, from the command line and CI/CD, or directly from your own .NET programs, and generate schema create scripts from a live database.">
+  <meta property="og:description" content="Free, open-source SQL script runner for PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite. Run scripts interactively, from the command line and CI/CD, or directly from your own .NET programs, and generate schema create scripts from a live database.">
   <meta property="og:image" content="https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/images/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="ScriptRunner: run SQL scripts and generate schema create scripts for PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite">
+  <meta property="og:image:alt" content="ScriptRunner: run SQL scripts and generate schema create scripts for PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Dnp.ScriptRunner – SQL Script Runner &amp; Migration Tool for 6 Databases">
-  <meta name="twitter:description" content="Run SQL scripts against PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite from an interactive UI, the command line, or your own .NET code. Free and open source.">
+  <meta name="twitter:description" content="Run SQL scripts against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite from an interactive UI, the command line, or your own .NET code. Free and open source.">
   <meta name="twitter:image" content="https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/images/og-image.png">
 
   <script type="application/ld+json">
@@ -32,8 +32,8 @@
     "@type": "SoftwareApplication",
     "name": "ScriptRunner",
     "alternateName": "Dnp.ScriptRunner",
-    "description": "A free, open-source SQL script runner for PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite. Run SQL scripts in a reproducible, auditable way from an interactive console UI, a non-interactive command line for CI/CD, or directly from your own .NET applications through the Dnp.ScriptRunner.Core library, and generate schema create scripts (DDL) from a live database.",
-    "keywords": "SQL script runner, run SQL scripts, multi-database, command line, CI/CD, .NET library, PostgreSQL, SQL Server, MySQL, Oracle, DB2, SQLite, schema generator",
+    "description": "A free, open-source SQL script runner for PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite. Run SQL scripts in a reproducible, auditable way from an interactive console UI, a non-interactive command line for CI/CD, or directly from your own .NET applications through the Dnp.ScriptRunner.Core library, and generate schema create scripts (DDL) from a live database.",
+    "keywords": "SQL script runner, run SQL scripts, multi-database, command line, CI/CD, .NET library, PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB, SQLite, schema generator",
     "url": "https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/",
     "applicationCategory": "DeveloperApplication",
     "applicationSubCategory": "Database tool",
@@ -55,7 +55,7 @@
     "sameAs": ["https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner"],
     "featureList": [
       "Run one-off or batched SQL scripts",
-      "Supports PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite",
+      "Supports PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite",
       "Interactive console UI with saved connections and script folders",
       "Non-interactive command-line mode with named options, exit codes and a JSON summary for CI/CD pipelines",
       "Migration journal that records applied scripts with a checksum and skips them on later runs",
@@ -73,7 +73,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "ScriptRunner",
-    "description": "Source for the ScriptRunner console app and the Dnp.ScriptRunner.Core .NET library for running SQL scripts against PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite.",
+    "description": "Source for the ScriptRunner console app and the Dnp.ScriptRunner.Core .NET library for running SQL scripts against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite.",
     "codeRepository": "https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner",
     "programmingLanguage": "C#",
     "runtimePlatform": ".NET 10",
@@ -115,7 +115,7 @@
       "name": "Can one tool run SQL scripts against several different databases?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. ScriptRunner runs the same script folders and script lists against PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite using each database's native .NET driver, from the interactive UI, the command line or the .NET library."
+        "text": "Yes. ScriptRunner runs the same script folders and script lists against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite using each database's native .NET driver, from the interactive UI, the command line or the .NET library."
       }
     },
     {
@@ -123,7 +123,7 @@
       "name": "Which databases does ScriptRunner support?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "PostgreSQL, Microsoft SQL Server, MySQL, Oracle, IBM DB2 and SQLite."
+        "text": "PostgreSQL, Microsoft SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB and SQLite."
       }
     },
     {
@@ -186,7 +186,7 @@
     <div class="wrap">
       <span class="eyebrow">UI &middot; CLI &middot; .NET library &middot; MIT licensed</span>
       <h1>Run SQL scripts<br><span class="hl">the same way, every time.</span></h1>
-      <p class="lede">ScriptRunner is a free, open-source SQL script runner for <strong>PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite</strong>. Run scripts from an interactive console UI, from the command line in CI/CD pipelines, or directly from your own .NET programs, and generate a full schema create script from any live database.</p>
+      <p class="lede">ScriptRunner is a free, open-source SQL script runner for <strong>PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite</strong>. Run scripts from an interactive console UI, from the command line in CI/CD pipelines, or directly from your own .NET programs, and generate a full schema create script from any live database.</p>
       <div class="cta">
         <a class="btn primary dl" data-asset="win-x64" href="https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/releases/latest">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -266,7 +266,7 @@
         <h3 style="margin:0 0 4px;font-size:18px">Supported databases</h3>
         <p style="margin:0 0 12px;color:var(--muted);font-size:15px">One SQL script runner for every database you work with, using each provider's native .NET data driver, whether you run it from the UI, the command line or your own code.</p>
         <div class="providers">
-          <span>PostgreSQL</span><span>SQL Server</span><span>SQLite</span><span>MySQL</span><span>Oracle</span><span>DB2</span>
+          <span>PostgreSQL</span><span>SQL Server</span><span>SQLite</span><span>MySQL</span><span>Oracle</span><span>DB2</span><span>Firebird</span><span>DuckDB</span>
         </div>
       </div>
     </div>
@@ -316,7 +316,7 @@ Dnp.ScriptRunner <span class="k">-p</span> Sqlite <span class="k">-c</span> <spa
                 <tr><th>Option</th><th>Meaning</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>-p</code>, <code>--provider</code></td><td><code>PostgreSQL</code>, <code>SqlServer</code>, <code>Sqlite</code>, <code>MySQL</code>, <code>Oracle</code> or <code>DB2</code> (case-insensitive)</td></tr>
+                <tr><td><code>-p</code>, <code>--provider</code></td><td><code>PostgreSQL</code>, <code>SqlServer</code>, <code>Sqlite</code>, <code>MySQL</code>, <code>Oracle</code>, <code>DB2</code>, <code>Firebird</code> or <code>DuckDB</code> (case-insensitive)</td></tr>
                 <tr><td><code>-c</code>, <code>--connection</code></td><td>Connection string. If omitted, read from the <code>SCRIPTRUNNER_CONNECTION</code> environment variable, which keeps passwords off the command line</td></tr>
                 <tr><td><code>-d</code>, <code>--dir</code></td><td>Scripts folder. With no files named, every <code>.sql</code>/<code>.txt</code> file in it runs in name order</td></tr>
                 <tr><td><code>file ...</code></td><td>Specific <code>.sql</code> scripts and <code>.txt</code> script lists to run, in order, relative to the folder or absolute</td></tr>
@@ -374,7 +374,7 @@ Dnp.ScriptRunner <span class="k">-p</span> Sqlite <span class="k">-c</span> <spa
         </div>
         <div>
           <ul class="check" style="margin-top:0">
-            <li>Same six providers: PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite</li>
+            <li>Same eight providers: PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite</li>
             <li>Run a whole folder, an ordered file list, <code>.txt</code> script lists or an inline SQL string</li>
             <li>Decide what happens on each failure: continue, skip the file or stop</li>
             <li>Progress events and an optional <code>TextWriter</code> run log</li>
@@ -430,6 +430,8 @@ dotnet add reference ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj</code></pre>
             <tr><td>MySQL</td><td><code>CREATE SCHEMA IF NOT EXISTS</code> + <code>USE</code></td><td><code>SHOW CREATE TABLE</code></td><td><code>SHOW CREATE VIEW</code> / <code>PROCEDURE</code> / <code>FUNCTION</code> / <code>TRIGGER</code></td></tr>
             <tr><td>Oracle</td><td>Not applicable (schema is the connected user)</td><td><code>DBMS_METADATA.GET_DDL('TABLE', ...)</code></td><td><code>DBMS_METADATA.GET_DDL</code> for each object type</td></tr>
             <tr><td>DB2</td><td><code>CREATE SCHEMA</code></td><td><code>SYSCAT.COLUMNS</code> + <code>SYSCAT.TABCONST</code> / <code>SYSCAT.REFERENCES</code> / <code>SYSCAT.INDEXES</code></td><td><code>SYSCAT.VIEWS</code> / <code>SYSCAT.ROUTINES</code> / <code>SYSCAT.TRIGGERS</code></td></tr>
+            <tr><td>Firebird</td><td>Not applicable</td><td><code>RDB$RELATION_FIELDS</code>, <code>RDB$RELATION_CONSTRAINTS</code>, <code>RDB$INDICES</code></td><td>Stored source from the <code>RDB$</code> system tables</td></tr>
+            <tr><td>DuckDB</td><td><code>CREATE SCHEMA IF NOT EXISTS</code></td><td>Stored SQL from <code>duckdb_tables()</code>, <code>duckdb_indexes()</code></td><td><code>duckdb_views()</code> and macros from <code>duckdb_functions()</code></td></tr>
             <tr><td>SQLite</td><td>Not applicable</td><td>Original <code>CREATE TABLE</code> text from <code>sqlite_master</code></td><td>Read from <code>sqlite_master</code> (SQLite has no procedures or functions)</td></tr>
           </tbody>
         </table>
@@ -484,11 +486,11 @@ dotnet add reference ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj</code></pre>
         </details>
         <details>
           <summary><h3>Can one tool run SQL scripts against several different databases?</h3></summary>
-          <p>Yes. ScriptRunner runs the same script folders and script lists against PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite using each database's native .NET driver, from the interactive UI, the command line or the .NET library.</p>
+          <p>Yes. ScriptRunner runs the same script folders and script lists against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite using each database's native .NET driver, from the interactive UI, the command line or the .NET library.</p>
         </details>
         <details>
           <summary><h3>Which databases does ScriptRunner support?</h3></summary>
-          <p>PostgreSQL, Microsoft SQL Server, MySQL, Oracle, IBM DB2 and SQLite.</p>
+          <p>PostgreSQL, Microsoft SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB and SQLite.</p>
         </details>
         <details>
           <summary><h3>How do I generate a CREATE script from an existing database?</h3></summary>

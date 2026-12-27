@@ -133,6 +133,8 @@ namespace Dnp.ScriptRunner
             DatabaseProvider.MySQL => new MySqlExecutor(),
             DatabaseProvider.Oracle => new OracleExecutor(),
             DatabaseProvider.DB2 => CreateDb2Executor(),
+            DatabaseProvider.Firebird => new FirebirdExecutor(),
+            DatabaseProvider.DuckDB => CreateDuckDbExecutor(),
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Unsupported database provider")
         };
 
@@ -140,6 +142,10 @@ namespace Dnp.ScriptRunner
         // DB2 don't need to reference the IBM driver package.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static DbExecutorBase CreateDb2Executor() => new Db2Executor();
+
+        // Same arrangement for DuckDB, whose native binaries are too large to impose on every host
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static DbExecutorBase CreateDuckDbExecutor() => new DuckDbExecutor();
 
         private static void ValidateOptions(ScriptRunOptions options)
         {

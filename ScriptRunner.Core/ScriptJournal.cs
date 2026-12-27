@@ -99,7 +99,7 @@ namespace Dnp.ScriptRunner
             DatabaseProvider.MySQL => $"CREATE TABLE {_table} (ScriptName VARCHAR(400) NOT NULL PRIMARY KEY, Checksum CHAR(64) NOT NULL, AppliedAt DATETIME(3) NOT NULL)",
             DatabaseProvider.Oracle => $"CREATE TABLE {_table} (ScriptName VARCHAR2(400) NOT NULL PRIMARY KEY, Checksum CHAR(64) NOT NULL, AppliedAt TIMESTAMP NOT NULL)",
             DatabaseProvider.Sqlite => $"CREATE TABLE {_table} (ScriptName TEXT NOT NULL PRIMARY KEY, Checksum TEXT NOT NULL, AppliedAt TEXT NOT NULL)",
-            // PostgreSQL and DB2
+            // PostgreSQL, DB2, Firebird and DuckDB
             _ => $"CREATE TABLE {_table} (ScriptName VARCHAR(400) NOT NULL PRIMARY KEY, Checksum CHAR(64) NOT NULL, AppliedAt TIMESTAMP NOT NULL)"
         };
     }

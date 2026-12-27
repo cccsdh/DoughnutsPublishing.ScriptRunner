@@ -1,7 +1,7 @@
 name: Database Tests
 
-# Runs the DatabaseIntegrationTests against real PostgreSQL, SQL Server and MySQL servers (service containers).
-# Oracle and DB2 are not covered: their images are too large or slow to start for every build.
+# Runs the DatabaseIntegrationTests against real PostgreSQL, SQL Server, MySQL and Firebird servers (service containers).
+# DuckDB runs in-process. Oracle and DB2 are not covered: their images are too large or slow to start for every build.
 
 on:
   push:
@@ -56,11 +56,21 @@ jobs:
           --health-timeout 5s
           --health-retries 30
 
+      firebird:
+        image: firebirdsql/firebird:5
+        env:
+          FIREBIRD_ROOT_PASSWORD: ScriptRunner_Test1
+          FIREBIRD_DATABASE: srtest.fdb
+          FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8
+        ports:
+          - 3050:3050
+
     # Throwaway passwords for containers that exist only for this job
     env:
       SCRIPTRUNNER_TEST_POSTGRES: Host=localhost;Port=5432;Database=srtest;Username=postgres;Password=ScriptRunner_Test1
       SCRIPTRUNNER_TEST_SQLSERVER: Server=localhost,1433;Database=master;User Id=sa;Password=ScriptRunner_Test1;TrustServerCertificate=True
       SCRIPTRUNNER_TEST_MYSQL: Server=localhost;Port=3306;Database=srtest;User ID=root;Password=ScriptRunner_Test1;AllowPublicKeyRetrieval=True
+      SCRIPTRUNNER_TEST_FIREBIRD: DataSource=localhost;Port=3050;Database=/var/lib/firebird/data/srtest.fdb;User=SYSDBA;Password=ScriptRunner_Test1;Charset=UTF8
 
     steps:
       - name: Checkout
@@ -76,5 +86,5 @@ jobs:
         run: dotnet build ScriptRunner.Tests --configuration Release
 
       # The tests wait up to two minutes for each server to accept connections (SQL Server has no health check here)
-      - name: Test against PostgreSQL, SQL Server and MySQL
+      - name: Test against PostgreSQL, SQL Server, MySQL, Firebird and DuckDB
         run: dotnet test ScriptRunner.Tests --no-build --configuration Release --filter "TestCategory=Database" --verbosity normal

@@ -36,8 +36,11 @@ namespace Dnp.ScriptRunner
         /// <summary>Creates (but does not open) the provider connection. Providers also keep a typed reference.</summary>
         protected abstract DbConnection CreateConnection(string connectionString);
 
-        /// <summary>Prefix for named parameters ('@' for most providers, ':' for Oracle).</summary>
+        /// <summary>Prefix for named parameters in SQL text ('@' for most providers, ':' for Oracle, '$' for DuckDB).</summary>
         protected virtual string ParameterPrefix => "@";
+
+        /// <summary>The name given to the parameter object. DuckDB wants it without the prefix used in the SQL text.</summary>
+        protected virtual string GetParameterName(string placeholder) => placeholder;
 
         /// <summary>DbType used for timestamp parameters.</summary>
         protected virtual DbType TimestampDbType => DbType.DateTime;
@@ -110,7 +113,7 @@ namespace Dnp.ScriptRunner
         /// Runs a statement. Database errors are returned, not thrown; cancellation always throws
         /// <see cref="OperationCanceledException"/>, whatever exception the driver used to signal it.
         /// </summary>
-        public async Task<ExecResult> ExecuteNonQueryAsync(string sql, int timeoutSeconds, CancellationToken cancellationToken)
+        public virtual async Task<ExecResult> ExecuteNonQueryAsync(string sql, int timeoutSeconds, CancellationToken cancellationToken)
         {
             await using var cmd = CreateCommand(sql, timeoutSeconds);
             try
@@ -145,7 +148,7 @@ namespace Dnp.ScriptRunner
             for (var i = 0; i < values.Length; i++)
             {
                 var p = cmd.CreateParameter();
-                p.ParameterName = (string)names[i];
+                p.ParameterName = GetParameterName((string)names[i]);
                 p.Value = values[i] ?? DBNull.Value;
                 if (values[i] is DateTime) p.DbType = TimestampDbType;
                 cmd.Parameters.Add(p);

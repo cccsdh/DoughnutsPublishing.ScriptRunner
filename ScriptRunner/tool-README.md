@@ -1,7 +1,7 @@
 # DoughnutsPublishing.ScriptRunner.Tool
 
 **ScriptRunner as a .NET tool.** Run SQL scripts and migrations against **PostgreSQL, SQL Server, MySQL, Oracle,
-IBM DB2 and SQLite** from an interactive console UI or from the command line in CI/CD pipelines, and generate schema
+IBM DB2, Firebird, DuckDB and SQLite** from an interactive console UI or from the command line in CI/CD pipelines, and generate schema
 create scripts from a live database.
 
 ## Install
@@ -36,7 +36,7 @@ scriptrunner -p PostgreSQL -c "Host=db;Database=app;Username=deploy;Password=...
 
 ## Examples
 
-The tool includes example scripts for every database, including a SQLite set that runs without a database server.
+The tool includes example scripts for every database, including SQLite and DuckDB sets that run without a database server.
 Copy them to a folder of your own:
 
 ```bash

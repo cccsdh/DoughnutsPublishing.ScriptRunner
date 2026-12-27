@@ -20,7 +20,9 @@ namespace Dnp.ScriptRunner
         Generic,
         Postgres,
         Oracle,
-        Db2
+        Db2,
+        Firebird,
+        DuckDb
     }
 
     static class SqlHelpers
@@ -33,7 +35,7 @@ namespace Dnp.ScriptRunner
             switch (value)
             {
                 case bool b:
-                    return provider == SqlLiteralProvider.Postgres ? (b ? "TRUE" : "FALSE") : (b ? "1" : "0");
+                    return provider is SqlLiteralProvider.Postgres or SqlLiteralProvider.Firebird or SqlLiteralProvider.DuckDb ? (b ? "TRUE" : "FALSE") : (b ? "1" : "0");
                 case byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal:
                     return Convert.ToString(value, CultureInfo.InvariantCulture) ?? "NULL";
                 case DateTime dt:
@@ -49,7 +51,8 @@ namespace Dnp.ScriptRunner
                     {
                         SqlLiteralProvider.Postgres => $"decode('{hex}', 'hex')",
                         SqlLiteralProvider.Oracle => $"HEXTORAW('{hex}')",
-                        SqlLiteralProvider.Db2 => $"x'{hex}'",
+                        SqlLiteralProvider.Db2 or SqlLiteralProvider.Firebird => $"x'{hex}'",
+                        SqlLiteralProvider.DuckDb => $"from_hex('{hex}')",
                         _ => "0x" + hex
                     };
                 case Guid g:

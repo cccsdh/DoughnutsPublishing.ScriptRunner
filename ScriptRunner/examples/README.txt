@@ -29,6 +29,14 @@ examples/
     01_create_db_and_schema.sql
     02_insert_countries.sql
     db2_Scripts.txt
+  firebird/ (Verified)
+    01_create_db_and_schema.sql
+    02_insert_countries.sql
+    firebird_Scripts.txt
+  duckdb/ (Verified)
+    01_create_db_and_schema.sql
+    02_insert_countries.sql
+    duckdb_Scripts.txt
 
 
 Instructions:
