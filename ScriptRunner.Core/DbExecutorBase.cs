@@ -13,22 +13,11 @@ using System.Globalization;
 
 namespace Dnp.ScriptRunner
 {
-    /// <summary>Outcome of one command: null <see cref="Error"/> means success.</summary>
-    internal readonly record struct ExecResult(Exception? Error, string? ErrorCode)
-    {
-        public static ExecResult Ok => default;
-        public bool Succeeded => Error == null;
-    }
-
-    /// <summary>Values of one row of the Workflows table, parsed from an INSERT INTO Workflows statement.</summary>
-    internal sealed record WorkflowRecord(string Name, string JsonDefinition, int IsProduction, int IsActive, int IsValid,
-        DateTime CreatedAt, DateTime UpdatedAt, int Version);
-
     /// <summary>
     /// Shared ADO.NET plumbing for every provider: opening, executing (async, cancellable, with a timeout),
     /// transactions and parameterized commands. Each provider supplies its connection type and its schema generators.
     /// </summary>
-    internal abstract class DbExecutorBase : IDisposable
+    internal abstract class DbExecutorBase : ScriptExecutor
     {
         private DbConnection? _connection;
         private DbTransaction? _transaction;
@@ -45,9 +34,6 @@ namespace Dnp.ScriptRunner
         /// <summary>DbType used for timestamp parameters.</summary>
         protected virtual DbType TimestampDbType => DbType.DateTime;
 
-        /// <summary>False where DDL statements commit implicitly (MySQL, Oracle), so a rollback cannot undo them.</summary>
-        public virtual bool SupportsTransactionalDdl => true;
-
         /// <summary>Provider error number or SQLSTATE for a database exception.</summary>
         protected virtual string? GetErrorCode(DbException ex) =>
             ex.SqlState ?? (ex.ErrorCode != 0 ? ex.ErrorCode.ToString(CultureInfo.InvariantCulture) : null);
@@ -57,34 +43,34 @@ namespace Dnp.ScriptRunner
 
         protected DbConnection Connection => _connection ?? throw new InvalidOperationException("Connection is not open.");
 
-        public void Open(string connectionString)
+        public override void Open(string connectionString)
         {
             _connection = CreateConnection(connectionString);
             _connection.Open();
         }
 
-        public async Task OpenAsync(string connectionString, CancellationToken cancellationToken)
+        public override async Task OpenAsync(string connectionString, CancellationToken cancellationToken)
         {
             _connection = CreateConnection(connectionString);
             await _connection.OpenAsync(cancellationToken);
         }
 
-        public bool InTransaction => _transaction != null;
+        public override bool InTransaction => _transaction != null;
 
-        public async Task BeginTransactionAsync(CancellationToken cancellationToken)
+        public override async Task BeginTransactionAsync(CancellationToken cancellationToken)
         {
             if (_transaction != null) throw new InvalidOperationException("A transaction is already active.");
             _transaction = await Connection.BeginTransactionAsync(cancellationToken);
         }
 
-        public async Task CommitAsync(CancellationToken cancellationToken)
+        public override async Task CommitAsync(CancellationToken cancellationToken)
         {
             if (_transaction == null) return;
             try { await _transaction.CommitAsync(cancellationToken); }
             finally { await DisposeTransactionAsync(); }
         }
 
-        public async Task RollbackAsync()
+        public override async Task RollbackAsync()
         {
             if (_transaction == null) return;
             // Never cancel a rollback: it is what puts the database back in a consistent state
@@ -113,7 +99,7 @@ namespace Dnp.ScriptRunner
         /// Runs a statement. Database errors are returned, not thrown; cancellation always throws
         /// <see cref="OperationCanceledException"/>, whatever exception the driver used to signal it.
         /// </summary>
-        public virtual async Task<ExecResult> ExecuteNonQueryAsync(string sql, int timeoutSeconds, CancellationToken cancellationToken)
+        public override async Task<ExecResult> ExecuteNonQueryAsync(string sql, int timeoutSeconds, CancellationToken cancellationToken)
         {
             await using var cmd = CreateCommand(sql, timeoutSeconds);
             try
@@ -157,14 +143,14 @@ namespace Dnp.ScriptRunner
         }
 
         /// <summary>Runs a parameterized statement (see <see cref="CreateParameterizedCommand"/>). Throws on error.</summary>
-        public async Task ExecuteAsync(string sqlFormat, int timeoutSeconds, CancellationToken cancellationToken, params object?[] values)
+        public override async Task ExecuteAsync(string sqlFormat, int timeoutSeconds, CancellationToken cancellationToken, params object?[] values)
         {
             await using var cmd = CreateParameterizedCommand(sqlFormat, timeoutSeconds, values);
             await cmd.ExecuteNonQueryAsync(cancellationToken);
         }
 
         /// <summary>Runs a query and returns every row as an array of column values. Throws on error.</summary>
-        public async Task<List<object?[]>> QueryAsync(string sql, int timeoutSeconds, CancellationToken cancellationToken)
+        public override async Task<List<object?[]>> QueryAsync(string sql, int timeoutSeconds, CancellationToken cancellationToken)
         {
             await using var cmd = CreateCommand(sql, timeoutSeconds);
             await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
@@ -182,7 +168,7 @@ namespace Dnp.ScriptRunner
         /// Inserts or updates a row of the Workflows table by Name. Runs inside the current transaction when there is
         /// one, otherwise in its own.
         /// </summary>
-        public async Task<ExecResult> ExecuteUpsertWorkflowAsync(WorkflowRecord w, int timeoutSeconds, CancellationToken cancellationToken)
+        public override async Task<ExecResult> ExecuteUpsertWorkflowAsync(WorkflowRecord w, int timeoutSeconds, CancellationToken cancellationToken)
         {
             var ownTransaction = !InTransaction;
             try
@@ -221,13 +207,7 @@ namespace Dnp.ScriptRunner
             }
         }
 
-        // Generates a schema create script (DDL) for all user tables reachable via the current connection
-        public abstract string GenerateSchemaScript();
-
-        // Generates INSERT statements for the current data in all user tables reachable via the current connection
-        public abstract string GenerateDataScript();
-
-        public void Dispose()
+        public override void Dispose()
         {
             try
             {

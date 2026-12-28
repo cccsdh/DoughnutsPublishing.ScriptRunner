@@ -22,7 +22,8 @@ namespace Dnp.ScriptRunner
         Oracle,
         DB2,
         Firebird,
-        DuckDB
+        DuckDB,
+        H2
     }
 
     /// <summary>What to do after a statement fails.</summary>
@@ -74,7 +75,7 @@ namespace Dnp.ScriptRunner
         /// <summary>Database engine to run against.</summary>
         public DatabaseProvider Provider { get; }
 
-        /// <summary>Provider-specific ADO.NET connection string.</summary>
+        /// <summary>Provider-specific connection string.</summary>
         public string ConnectionString { get; }
 
         /// <summary>
@@ -117,7 +118,7 @@ namespace Dnp.ScriptRunner
 
         /// <summary>
         /// Run each .sql file in its own transaction: committed when every statement succeeds, rolled back otherwise.
-        /// MySQL and Oracle commit DDL implicitly, so CREATE/ALTER/DROP cannot be rolled back there.
+        /// MySQL, Oracle and H2 commit DDL implicitly, so CREATE/ALTER/DROP cannot be rolled back there.
         /// </summary>
         public bool TransactionPerFile { get; set; }
 

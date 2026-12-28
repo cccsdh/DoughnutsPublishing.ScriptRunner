@@ -3,7 +3,7 @@
 The `Dnp.ScriptRunner.Core` library (namespace `Dnp.ScriptRunner`), published on NuGet as `DoughnutsPublishing.ScriptRunner`.
 
 **Embeddable SQL script runner for .NET.** Run `.sql` files, `.txt` script lists and inline SQL against
-**PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB and SQLite** directly from your own application, and generate
+**PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB, H2 and SQLite** directly from your own application, and generate
 schema create scripts (DDL, optionally with data) from a live database.
 
 This is the same engine that powers the [ScriptRunner](https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/) console app's
@@ -22,10 +22,12 @@ Or reference the project from source:
 dotnet add reference path/to/Dnp.ScriptRunner/ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj
 ```
 
-PostgreSQL, SQL Server, MySQL, Oracle, Firebird and SQLite drivers come with the package. **DB2 only:** IBM ships a separate
+PostgreSQL, SQL Server, MySQL, Oracle, Firebird, H2 and SQLite drivers come with the package. **DB2 only:** IBM ships a separate
 driver per OS, so add the one for your platform yourself (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on
 Linux). Applications that never use DB2 don't need it. **DuckDB only:** its native binaries are a large
-download, so add `DuckDB.NET.Data.Full` 2.x yourself if you use it.
+download, so add `DuckDB.NET.Data.Full` 2.x yourself if you use it. **H2 files only:** opening a local
+file needs Java 11 or later, either installed or shipped with your application by adding
+`DoughnutsPublishing.H2DB.Server.Runtime.win-x64` or `.linux-x64`.
 
 ### Provider notes
 
@@ -34,6 +36,13 @@ download, so add `DuckDB.NET.Data.Full` 2.x yourself if you use it.
 - With `TransactionPerFile`, a table created in a file cannot be used by later statements in the same file, because Firebird applies DDL at commit. Put DDL and data in separate files.
 
 **DuckDB** ignores `CommandTimeout`; a long statement can still be cancelled. A database file can be opened by one process at a time for writing.
+
+**H2** (2.0.202 and later) works with files and servers:
+- `File=C:\data\app;User=sa;Create=true` opens a local database file, created if missing. This runs the H2 engine in a separate Java process for the duration of the run. Java must be installed or shipped with your application (see above).
+- `Server=localhost;Port=9092;Database=~/app;User=sa` or `jdbc:h2:tcp://localhost/~/app;USER=sa` connects to a running H2 server and needs no Java.
+- A file can be open in one application at a time. Files written by an older H2 release may have to be upgraded with H2's own tools first.
+- Most DDL statements commit the current transaction, so they cannot be rolled back.
+- Generated scripts leave out users and grants to them, and need an administrator's connection.
 
 ## Run a folder of scripts
 

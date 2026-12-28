@@ -24,14 +24,14 @@ namespace Dnp.ScriptRunner
         // The table name is spliced into SQL, so only plain (optionally schema-qualified) identifiers are accepted
         private static readonly Regex ValidTableName = new(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$", RegexOptions.Compiled);
 
-        private readonly DbExecutorBase _executor;
+        private readonly ScriptExecutor _executor;
         private readonly DatabaseProvider _provider;
         private readonly string _table;
         private readonly string _baseDirectory;
         private readonly int _timeout;
         private readonly Dictionary<string, string> _applied = new(ScriptHelpers.PathComparer);
 
-        public ScriptJournal(DbExecutorBase executor, DatabaseProvider provider, string table, string baseDirectory, int timeoutSeconds)
+        public ScriptJournal(ScriptExecutor executor, DatabaseProvider provider, string table, string baseDirectory, int timeoutSeconds)
         {
             ValidateTableName(table);
             _executor = executor;
@@ -99,7 +99,7 @@ namespace Dnp.ScriptRunner
             DatabaseProvider.MySQL => $"CREATE TABLE {_table} (ScriptName VARCHAR(400) NOT NULL PRIMARY KEY, Checksum CHAR(64) NOT NULL, AppliedAt DATETIME(3) NOT NULL)",
             DatabaseProvider.Oracle => $"CREATE TABLE {_table} (ScriptName VARCHAR2(400) NOT NULL PRIMARY KEY, Checksum CHAR(64) NOT NULL, AppliedAt TIMESTAMP NOT NULL)",
             DatabaseProvider.Sqlite => $"CREATE TABLE {_table} (ScriptName TEXT NOT NULL PRIMARY KEY, Checksum TEXT NOT NULL, AppliedAt TEXT NOT NULL)",
-            // PostgreSQL, DB2, Firebird and DuckDB
+            // PostgreSQL, DB2, Firebird, DuckDB and H2
             _ => $"CREATE TABLE {_table} (ScriptName VARCHAR(400) NOT NULL PRIMARY KEY, Checksum CHAR(64) NOT NULL, AppliedAt TIMESTAMP NOT NULL)"
         };
     }

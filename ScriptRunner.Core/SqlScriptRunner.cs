@@ -125,7 +125,7 @@ namespace Dnp.ScriptRunner
             return script.ToString();
         }
 
-        internal static DbExecutorBase CreateExecutor(DatabaseProvider provider) => provider switch
+        internal static ScriptExecutor CreateExecutor(DatabaseProvider provider) => provider switch
         {
             DatabaseProvider.PostgreSQL => new PostgresExecutor(),
             DatabaseProvider.SqlServer => new SqlServerExecutor(),
@@ -135,6 +135,7 @@ namespace Dnp.ScriptRunner
             DatabaseProvider.DB2 => CreateDb2Executor(),
             DatabaseProvider.Firebird => new FirebirdExecutor(),
             DatabaseProvider.DuckDB => CreateDuckDbExecutor(),
+            DatabaseProvider.H2 => new H2Executor(),
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Unsupported database provider")
         };
 
@@ -156,7 +157,7 @@ namespace Dnp.ScriptRunner
         }
 
         // Opens the connection when the run needs one (a dry run without a journal does not)
-        private static async Task<DbExecutorBase?> OpenExecutorAsync(ScriptRunOptions options, RunContext run, bool needed)
+        private static async Task<ScriptExecutor?> OpenExecutorAsync(ScriptRunOptions options, RunContext run, bool needed)
         {
             if (!needed) return null;
 
@@ -509,7 +510,7 @@ namespace Dnp.ScriptRunner
             public CancellationToken CancellationToken { get; }
             public ScriptRunResult Result { get; } = new();
             /// <summary>Null only for a dry run without a journal, which never touches the database.</summary>
-            public DbExecutorBase? Executor { get; set; }
+            public ScriptExecutor? Executor { get; set; }
             public ScriptJournal? Journal { get; set; }
 
             public async Task ReportAsync(ScriptRunEventKind kind, string message, string? filePath = null, ScriptStatementResult? statement = null)
