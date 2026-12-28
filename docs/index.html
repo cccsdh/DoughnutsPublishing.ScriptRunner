@@ -128,6 +128,14 @@
     },
     {
       "@type": "Question",
+      "name": "Do I need Java to run SQL scripts against an H2 database?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No, not with the release downloads or the .NET tool: they include the Java runtime that opens local H2 files. Connecting to a running H2 server needs no Java at all. If you use the .NET library to open local H2 files, install Java 11 or later, or add a DoughnutsPublishing.H2DB.Server.Runtime package for your platform."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "How do I generate a CREATE script from an existing database?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -269,6 +277,24 @@
           <span>PostgreSQL</span><span>SQL Server</span><span>SQLite</span><span>MySQL</span><span>Oracle</span><span>DB2</span><span>Firebird</span><span>DuckDB</span><span>H2</span>
         </div>
       </div>
+
+      <div id="h2" style="margin-top:32px">
+        <h3 style="margin:0 0 4px;font-size:18px">H2: local files and servers</h3>
+        <p style="margin:0 0 12px;color:var(--muted);font-size:15px">Works with H2 2.0.202 and later, through the pure .NET <a href="https://www.nuget.org/packages/DoughnutsPublishing.H2DB">DoughnutsPublishing.H2DB</a> client.</p>
+        <div class="code"><button class="copy" type="button">Copy</button><pre><code><span class="c"># A local database file, created if missing</span>
+scriptrunner <span class="k">-p</span> H2 <span class="k">-c</span> <span class="s">"File=./app;User=sa;Create=true"</span> <span class="k">-d</span> ./sql
+
+<span class="c"># An existing database on an H2 server; jdbc:h2:tcp://localhost/~/app;USER=sa works too</span>
+scriptrunner <span class="k">-p</span> H2 <span class="k">-c</span> <span class="s">"Server=localhost;Port=9092;Database=~/app;User=sa"</span> <span class="k">-d</span> ./sql</code></pre></div>
+        <div class="note">
+          <strong>Good to know</strong>
+          <ul>
+            <li>Local files are opened by the H2 engine in a separate Java process that runs only as long as ScriptRunner needs it. The downloads and the .NET tool include Java. Connecting to a server needs no Java.</li>
+            <li>A file can be open in one application at a time. Files written by an older H2 release may have to be upgraded with H2's own tools first.</li>
+            <li>Most DDL statements commit the current transaction, so they can't be rolled back.</li>
+          </ul>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -387,6 +413,7 @@ Dnp.ScriptRunner <span class="k">-p</span> Sqlite <span class="k">-c</span> <spa
 dotnet add package DoughnutsPublishing.ScriptRunner
 dotnet add reference ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj</code></pre></div>
           <p style="margin-top:12px;color:var(--muted);font-size:15px">Full API reference: <a href="https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/blob/main/ScriptRunner.Core/README.md">ScriptRunner.Core README</a>.</p>
+          <p style="margin-top:12px;color:var(--muted);font-size:15px">To open local H2 files, Java 11 or later must be installed, or shipped with your application by adding <code>DoughnutsPublishing.H2DB.Server.Runtime.win-x64</code> or <code>.linux-x64</code>.</p>
         </div>
       </div>
     </div>
@@ -443,7 +470,8 @@ dotnet add reference ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj</code></pre>
         <ul>
           <li>If one object can't be scripted, for example because of a permissions issue, a <code>-- Failed to generate DDL for ...</code> comment is written in its place and generation carries on.</li>
           <li>SQL Server tables with an identity column are wrapped in <code>SET IDENTITY_INSERT ... ON/OFF</code> so existing key values are kept.</li>
-          <li>Data is scripted in schema order, not foreign-key dependency order. You may need to reorder statements or disable constraint checks when loading into a fresh database.</li>
+          <li>Data is scripted in schema order, not foreign-key dependency order. You may need to reorder statements or disable constraint checks when loading into a fresh database. H2 scripts do this for you with <code>SET REFERENTIAL_INTEGRITY FALSE/TRUE</code>.</li>
+          <li>H2 needs an administrator's connection to generate a script. H2 users, and grants to them, are left out.</li>
         </ul>
       </div>
     </div>
@@ -492,6 +520,10 @@ dotnet add reference ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj</code></pre>
         <details>
           <summary><h3>Which databases does ScriptRunner support?</h3></summary>
           <p>PostgreSQL, Microsoft SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB, H2 and SQLite.</p>
+        </details>
+        <details>
+          <summary><h3>Do I need Java to run SQL scripts against an H2 database?</h3></summary>
+          <p>No, not with the release downloads or the .NET tool: they include the Java runtime that opens local H2 files. Connecting to a running H2 server needs no Java at all. If you use the .NET library to open local H2 files, install Java 11 or later, or add a <code>DoughnutsPublishing.H2DB.Server.Runtime</code> package for your platform. See <a href="#h2">H2 connection strings</a>.</p>
         </details>
         <details>
           <summary><h3>How do I generate a CREATE script from an existing database?</h3></summary>

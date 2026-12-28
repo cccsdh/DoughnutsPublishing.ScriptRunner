@@ -9,6 +9,8 @@ updates:
     groups:
       test-framework:
         patterns: ["MSTest*", "Microsoft.NET.Test.Sdk"]
+      h2db:
+        patterns: ["DoughnutsPublishing.H2DB*"]
 
   # Action versions in .github/workflows
   - package-ecosystem: github-actions

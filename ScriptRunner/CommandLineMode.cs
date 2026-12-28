@@ -111,7 +111,7 @@ namespace Dnp.ScriptRunner
             }
 
             AnsiConsole.MarkupLine($"[green]Copied {copied} example file(s) to {Markup.Escape(destination)}[/] (existing files were left unchanged).");
-            AnsiConsole.MarkupLine("[grey]Start with README.txt; the sqlite and duckdb folders run without a database server.[/]");
+            AnsiConsole.MarkupLine("[grey]Start with README.txt; the sqlite, duckdb and h2 folders run without a database server.[/]");
             return ExitCodes.Success;
         }
 

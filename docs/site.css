@@ -148,6 +148,8 @@ section.alt .card { background: var(--bg); }
 }
 
 /* Code */
+/* Lets wide code scroll inside its box instead of widening the page */
+.step, .split > * { min-width: 0; }
 .steps { display: grid; gap: 28px; }
 .step h3 { margin: 0 0 4px; font-size: 18px; }
 .step p { margin: 0 0 12px; color: var(--muted); }

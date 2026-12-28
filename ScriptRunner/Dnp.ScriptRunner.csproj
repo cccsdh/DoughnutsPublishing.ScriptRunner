@@ -58,11 +58,11 @@
        runtime that opens local H2 files. -->
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('linux'))">
     <PackageReference Include="Net.IBM.Data.Db2-lnx" Version="10.0.0.400" />
-    <PackageReference Include="DoughnutsPublishing.H2DB.Server.Runtime.linux-x64" Version="0.1.0" />
+    <PackageReference Include="DoughnutsPublishing.H2DB.Server.Runtime.linux-x64" Version="2026.12.28.2" />
   </ItemGroup>
   <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('linux'))">
     <PackageReference Include="Net.IBM.Data.Db2" Version="10.0.0.400" />
-    <PackageReference Include="DoughnutsPublishing.H2DB.Server.Runtime.win-x64" Version="0.1.0" />
+    <PackageReference Include="DoughnutsPublishing.H2DB.Server.Runtime.win-x64" Version="2026.12.28.2" />
   </ItemGroup>
   <!-- The Core library only compiles against DuckDB; the app supplies the driver and its native binaries. -->
   <ItemGroup>
