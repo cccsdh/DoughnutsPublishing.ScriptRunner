@@ -80,7 +80,8 @@ namespace Dnp.ScriptRunner
         public string? Error { get; }
         /// <summary>
         /// Provider error code when the database reported one: the error number for SQL Server, MySQL and SQLite,
-        /// ORA-nnnnn for Oracle, the SQLSTATE for PostgreSQL and DB2.
+        /// ORA-nnnnn for Oracle, the SQLSTATE for PostgreSQL, DB2 and Firebird, and the error type (such as
+        /// Catalog or Constraint) for DuckDB.
         /// </summary>
         public string? ErrorCode { get; }
         /// <summary>The exception behind the failure, when there was one.</summary>

@@ -25,6 +25,8 @@ The command-line examples in this guide use `Dnp.ScriptRunner`; with the .NET to
   MySQL
   Oracle
   DB2
+  Firebird
+  DuckDB
 ```
 
 Use the arrow keys to pick a provider and press Enter. This guide continues with **PostgreSQL** as the example, but the same prompts appear for every supported provider.
@@ -249,6 +251,14 @@ With `--journal`, ScriptRunner keeps a table (`ScriptRunnerJournal` by default; 
 - A file is recorded only when all its statements succeed.
 - If a recorded file's contents have changed, the run fails and stops, because the database and the scripts no longer agree. Pass `--journal-mismatch warn` to skip such files with a warning instead. A change of line endings only (CRLF/LF) is not a change.
 - Files are keyed by their path relative to the scripts directory, so keep that directory the same between runs.
+
+### Firebird and DuckDB
+
+**Firebird** (3 and later) accepts one statement per command:
+- Separate statements with `GO` lines, or use `--separator semicolon`. Procedures, functions and triggers that declare variables need `GO`, because the semicolons before `BEGIN` would split them. `SET TERM` is an isql command and is not supported.
+- With `--transaction-per-file`, a table created in a file cannot be used by later statements in the same file, because Firebird applies DDL at commit. Put DDL and data in separate files.
+
+**DuckDB** ignores `--timeout`; a long statement can still be cancelled. A database file can be opened by one process at a time for writing.
 
 ### Other options
 

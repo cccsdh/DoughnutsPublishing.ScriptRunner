@@ -1,3 +1,5 @@
+using DuckDB.NET.Data;
+using FirebirdSql.Data.FirebirdClient;
 using Microsoft.Data.SqlClient;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using MySql.Data.MySqlClient;
@@ -14,9 +16,10 @@ using System.Threading.Tasks;
 namespace Dnp.ScriptRunner.Tests
 {
     /// <summary>
-    /// Runs the engine against real PostgreSQL, SQL Server and MySQL servers. Each provider's tests run only when its
-    /// connection string is in the environment (SCRIPTRUNNER_TEST_POSTGRES, SCRIPTRUNNER_TEST_SQLSERVER,
-    /// SCRIPTRUNNER_TEST_MYSQL), as in the database-tests workflow; otherwise they are reported as skipped.
+    /// Runs the engine against real PostgreSQL, SQL Server, MySQL and Firebird servers. Each provider's tests run only
+    /// when its connection string is in the environment (SCRIPTRUNNER_TEST_POSTGRES, SCRIPTRUNNER_TEST_SQLSERVER,
+    /// SCRIPTRUNNER_TEST_MYSQL, SCRIPTRUNNER_TEST_FIREBIRD), as in the database-tests workflow; otherwise they are
+    /// reported as skipped. DuckDB needs no server, so its tests always run, against a temporary file.
     /// Every test uses its own uniquely named tables, so runs never see each other's data.
     /// </summary>
     [TestClass]
@@ -42,7 +45,7 @@ namespace Dnp.ScriptRunner.Tests
         {
             foreach (var (provider, table) in _tables)
             {
-                try { Exec(provider, $"DROP TABLE IF EXISTS {table}"); } catch (DbException) { }
+                try { Exec(provider, provider == DatabaseProvider.Firebird ? $"DROP TABLE {table}" : $"DROP TABLE IF EXISTS {table}"); } catch (DbException) { }
             }
             try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
         }
@@ -53,6 +56,8 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.PostgreSQL)]
         [DataRow(DatabaseProvider.SqlServer)]
         [DataRow(DatabaseProvider.MySQL)]
+        [DataRow(DatabaseProvider.Firebird)]
+        [DataRow(DatabaseProvider.DuckDB)]
         public async Task Journal_AppliesEachScriptOnce(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -81,6 +86,8 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.PostgreSQL)]
         [DataRow(DatabaseProvider.SqlServer)]
         [DataRow(DatabaseProvider.MySQL)]
+        [DataRow(DatabaseProvider.Firebird)]
+        [DataRow(DatabaseProvider.DuckDB)]
         public async Task Journal_ChangedScriptStopsTheRun(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -102,6 +109,8 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.PostgreSQL)]
         [DataRow(DatabaseProvider.SqlServer)]
         [DataRow(DatabaseProvider.MySQL)]
+        [DataRow(DatabaseProvider.Firebird)]
+        [DataRow(DatabaseProvider.DuckDB)]
         public async Task TransactionPerFile_RollsBackFailedFile(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -124,6 +133,8 @@ namespace Dnp.ScriptRunner.Tests
         [TestMethod]
         [DataRow(DatabaseProvider.PostgreSQL)]
         [DataRow(DatabaseProvider.SqlServer)]
+        [DataRow(DatabaseProvider.Firebird)]
+        [DataRow(DatabaseProvider.DuckDB)]
         public async Task TransactionPerFile_RollsBackDdl_WhereSupported(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -143,6 +154,8 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.PostgreSQL, "42P01")]
         [DataRow(DatabaseProvider.SqlServer, "208")]
         [DataRow(DatabaseProvider.MySQL, "1146")]
+        [DataRow(DatabaseProvider.Firebird, "42000")]
+        [DataRow(DatabaseProvider.DuckDB, "Catalog")]
         public async Task Failure_ReportsProviderErrorCode(DatabaseProvider provider, string expectedCode)
         {
             var cs = await ConnectionFor(provider);
@@ -158,6 +171,10 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.PostgreSQL, StatementSeparator.Semicolon)]
         [DataRow(DatabaseProvider.SqlServer, StatementSeparator.GoOnly)]
         [DataRow(DatabaseProvider.MySQL, StatementSeparator.Semicolon)]
+        [DataRow(DatabaseProvider.Firebird, StatementSeparator.Semicolon)]
+        [DataRow(DatabaseProvider.Firebird, StatementSeparator.GoOnly)]
+        [DataRow(DatabaseProvider.DuckDB, StatementSeparator.Semicolon)]
+        [DataRow(DatabaseProvider.DuckDB, StatementSeparator.GoOnly)]
         public async Task SeparatorsAndVariables_Work(DatabaseProvider provider, StatementSeparator separator)
         {
             var cs = await ConnectionFor(provider);
@@ -179,10 +196,200 @@ namespace Dnp.ScriptRunner.Tests
             CollectionAssert.AreEqual(new[] { "a;b", "from-var" }, Rows(provider, $"SELECT name FROM {items} ORDER BY id"));
         }
 
+        [TestMethod]
+        public async Task DuckDb_GeneratedScriptRecreatesTheDatabase()
+        {
+            var source = Path.Combine(_dir, "source.duckdb");
+            var target = Path.Combine(_dir, "target.duckdb");
+            const string setup = """
+                CREATE SCHEMA app;
+                CREATE TYPE mood AS ENUM ('ok', 'it''s');
+                CREATE TYPE app.point AS STRUCT(x INTEGER, m mood);
+                CREATE SEQUENCE ids START 5 INCREMENT 2;
+                CREATE TABLE zparent (id INTEGER PRIMARY KEY DEFAULT nextval('ids'), m mood, name VARCHAR UNIQUE CHECK (length(name) > 1));
+                CREATE TABLE app.achild (
+                    id INTEGER, pid INTEGER, twice INTEGER GENERATED ALWAYS AS (id * 2), "we""ird" DECIMAL(9,2),
+                    tags VARCHAR[], s STRUCT(a INTEGER, b VARCHAR), mp MAP(VARCHAR, VARCHAR), p app.point,
+                    ts TIMESTAMP, tns TIMESTAMP_NS, d DATE, t TIME, f DOUBLE, big HUGEINT, b BLOB, ok BOOLEAN, u UUID);
+                CREATE TABLE achild2 (id INTEGER, pid INTEGER REFERENCES zparent(id));
+                CREATE TABLE a_grandchild (id INTEGER, zid INTEGER REFERENCES zparent(id));
+                CREATE MACRO add_up(a, b) AS a + b;
+                CREATE MACRO a_inc(x) AS add_up(x, 1);
+                CREATE MACRO pick(a) AS a, (a, b) AS b;
+                CREATE MACRO app.firsts(n) AS TABLE SELECT * FROM range(n) r(i);
+                CREATE VIEW v2 AS SELECT add_up(id, 1) AS next, name FROM zparent;
+                CREATE VIEW a_v AS SELECT * FROM v2;
+                CREATE INDEX ix_mood ON zparent (m);
+                INSERT INTO zparent (m, name) VALUES ('it''s', 'O''Hara; x'), (NULL, 'two');
+                INSERT INTO app.achild VALUES (1, 5, 12.50, ['a,b', 'x''y', NULL, ''], {'a': 1, 'b': 'it''s "q", }'}, MAP {'k=1': 'v, w'}, {'x': 1, 'm': 'ok'},
+                    '2024-02-29 13:14:15.123456', '2024-02-29 13:14:15.123456789', '2024-02-29', '13:14:15.123456', 'nan', 170141183460469231731687303715884105727,
+                    from_hex('00FF10'), true, '6f9619ff-8b86-d011-b42d-00c04fc964ff');
+                INSERT INTO app.achild (id) VALUES (2);
+                INSERT INTO achild2 VALUES (1, 5);
+                """;
+            AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.DuckDB, source), setup));
+
+            var script = SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.DuckDB, source, includeData: true);
+            Assert.DoesNotContain("-- Failed", script);
+            AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.DuckDB, target), script));
+
+            Assert.AreEqual(WithoutTimestamps(script),
+                WithoutTimestamps(SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.DuckDB, target, includeData: true)));
+
+            // A database file named like one of its schemas makes "app.achild" ambiguous
+            var sameName = Path.Combine(_dir, "app.duckdb");
+            File.Copy(source, sameName);
+            Assert.AreEqual(WithoutTimestamps(script),
+                WithoutTimestamps(SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.DuckDB, sameName, includeData: true)));
+
+            using var conn = Open(DatabaseProvider.DuckDB, $"Data Source={target}");
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"""
+                ATTACH '{source}' AS src (READ_ONLY);
+                SELECT (SELECT count(*) FROM (SELECT * FROM src.app.achild EXCEPT SELECT * FROM app.achild))
+                     + (SELECT count(*) FROM (SELECT * FROM src.zparent EXCEPT SELECT * FROM zparent))
+                     + (SELECT 100 * abs(count(*) - 2) FROM app.achild)
+                     + (SELECT 1000 * abs(max(next) - 8) FROM a_v)
+                     + (SELECT 10000 * abs(pick(1) + pick(1, 2) + count(*) - 6) FROM app.firsts(3))
+                """;
+            Assert.AreEqual(0L, Convert.ToInt64(cmd.ExecuteScalar()));
+        }
+
+        [TestMethod]
+        public async Task Firebird_GeneratedScriptRecreatesTheDatabase()
+        {
+            var cs = await ConnectionFor(DatabaseProvider.Firebird);
+            var source = NewFirebirdDatabase(cs, "source");
+            var target = NewFirebirdDatabase(cs, "target");
+            try
+            {
+                var setup = """
+                    CREATE DOMAIN d_code AS VARCHAR(10) CHARACTER SET UTF8 DEFAULT 'x' NOT NULL CHECK (VALUE <> '')
+                    GO
+                    CREATE SEQUENCE sq START WITH 10 INCREMENT BY 5
+                    GO
+                    CREATE EXCEPTION ex_bad 'It''s bad'
+                    GO
+                    CREATE TABLE zparent (
+                        id INTEGER GENERATED ALWAYS AS IDENTITY (START WITH 3) PRIMARY KEY, code d_code, "Mixed Case" NUMERIC(9,2) DEFAULT 1.5 NOT NULL,
+                        twice COMPUTED BY ("Mixed Case" * 2), CONSTRAINT uq_code UNIQUE (code), CONSTRAINT ck_pos CHECK ("Mixed Case" > 0))
+                    GO
+                    CREATE TABLE achild (
+                        id INTEGER GENERATED BY DEFAULT AS IDENTITY, pid INTEGER, d DATE, t TIME, ts TIMESTAMP, tz TIMESTAMP WITH TIME ZONE, ok BOOLEAN,
+                        big INT128, df DECFLOAT(34), dbl DOUBLE PRECISION, u CHAR(16) CHARACTER SET OCTETS, bin BLOB SUB_TYPE BINARY, txt BLOB SUB_TYPE TEXT,
+                        ci VARCHAR(20) CHARACTER SET UTF8 COLLATE UNICODE_CI,
+                        CONSTRAINT fk_parent FOREIGN KEY (pid) REFERENCES zparent (id) ON DELETE CASCADE)
+                    GO
+                    CREATE TABLE log (msg VARCHAR(100))
+                    GO
+                    CREATE GLOBAL TEMPORARY TABLE scratch (id INTEGER) ON COMMIT PRESERVE ROWS
+                    GO
+                    CREATE DESCENDING INDEX ix_ts ON achild (ts)
+                    GO
+                    CREATE INDEX ix_upper ON zparent COMPUTED BY (UPPER(code))
+                    GO
+                    CREATE INDEX ix_part ON achild (pid) WHERE pid IS NOT NULL
+                    GO
+                    CREATE FUNCTION twice_of (n INTEGER = 1) RETURNS INTEGER DETERMINISTIC AS BEGIN RETURN n * 2; END
+                    GO
+                    CREATE VIEW v_parent (id, dbl) AS SELECT id, twice_of(id) FROM zparent
+                    GO
+                    CREATE PROCEDURE p_list (minimum INTEGER NOT NULL) RETURNS (id INTEGER, dbl INTEGER) AS
+                    DECLARE VARIABLE extra INTEGER;
+                    BEGIN
+                      extra = 0;
+                      FOR SELECT id, dbl FROM v_parent WHERE id >= :minimum INTO :id, :dbl DO SUSPEND;
+                    END
+                    GO
+                    CREATE VIEW v_proc AS SELECT id FROM p_list(0)
+                    GO
+                    INSERT INTO zparent (code, "Mixed Case") VALUES ('O''Hara', 12.25)
+                    GO
+                    INSERT INTO achild (pid, d, t, ts, tz, ok, big, df, dbl, u, bin, txt, ci) VALUES (3, '2024-02-29', '13:14:15.1234', '2024-02-29 13:14:15.1234',
+                        '2024-02-29 13:14:15.1234 Europe/Paris', TRUE, 170141183460469231731687303715884105727, 1.234567890123456789012345678901234, 0.1,
+                        CHAR_TO_UUID('6F9619FF-8B86-D011-B42D-00C04FC964FF'), x'00FF10', 'a;b', 'Abc')
+                    GO
+                    INSERT INTO achild (pid) VALUES (NULL)
+                    GO
+                    CREATE TRIGGER tr_child FOR achild AFTER INSERT OR DELETE POSITION 5 AS BEGIN INSERT INTO log VALUES ('changed'); END
+                    GO
+                    CREATE TRIGGER tr_connect INACTIVE ON CONNECT AS BEGIN END
+                    """;
+                AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.Firebird, source), setup));
+
+                // Longer than Firebird allows for one string literal
+                var longText = string.Concat(Enumerable.Repeat("é'0123456789", 7000));
+                var longBytes = Enumerable.Range(0, 70000).Select(i => (byte)(i % 251)).ToArray();
+                using (var conn = new FbConnection(source))
+                {
+                    conn.Open();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "UPDATE achild SET txt = @t, bin = @b WHERE pid IS NULL";
+                    cmd.Parameters.AddWithValue("@t", longText);
+                    cmd.Parameters.AddWithValue("@b", longBytes);
+                    Assert.AreEqual(1, cmd.ExecuteNonQuery());
+                }
+
+                var script = SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.Firebird, source, includeData: true);
+                Assert.DoesNotContain("-- Failed", script);
+                Assert.DoesNotContain("not scripted", script);
+                AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.Firebird, target), script));
+
+                // The trigger fires while the target is loaded, so its log table is compared empty
+                using var check = new FbConnection(target);
+                check.Open();
+                object? Value(string sql) { using var cmd = new FbCommand(sql, check); return cmd.ExecuteScalar(); }
+                Assert.AreEqual(2L, Convert.ToInt64(Value("SELECT COUNT(*) FROM log")), "the recreated trigger must fire");
+                Assert.AreEqual(longText, Value("SELECT txt FROM achild WHERE pid IS NULL"));
+                CollectionAssert.AreEqual(longBytes, (byte[])Value("SELECT bin FROM achild WHERE pid IS NULL")!);
+                Assert.AreEqual("6F9619FF-8B86-D011-B42D-00C04FC964FF", Value("SELECT UUID_TO_CHAR(u) FROM achild WHERE pid = 3"));
+                Assert.AreEqual(6, Value("SELECT dbl FROM p_list(1)"));
+                Assert.AreEqual(3, Value("SELECT id FROM v_proc"));
+                Value("DELETE FROM log");
+
+                Assert.AreEqual(WithoutTimestamps(script),
+                    WithoutTimestamps(SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.Firebird, target, includeData: true)));
+            }
+            finally
+            {
+                FbConnection.ClearAllPools();
+                FbConnection.DropDatabase(source);
+                FbConnection.DropDatabase(target);
+            }
+        }
+
+        [TestMethod]
+        public async Task Firebird_IgnoresBatchesWithOnlyComments()
+        {
+            var cs = await ConnectionFor(DatabaseProvider.Firebird);
+            AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.Firebird, cs), "SELECT 1 FROM RDB$DATABASE;\nGO\n-- the end\n"));
+        }
+
         // ---- helpers ----
 
-        private static string? EnvironmentConnection(DatabaseProvider provider) => Environment.GetEnvironmentVariable(provider switch
+        private string NewFirebirdDatabase(string cs, string name)
         {
+            var builder = new FbConnectionStringBuilder(cs) { Charset = "UTF8", Pooling = false };
+            // Next to the configured database, where the server is known to be allowed to write
+            var folder = builder.Database[..(builder.Database.LastIndexOfAny(['/', '\\']) + 1)];
+            builder.Database = $"{folder}sr_{_id}_{name}.fdb";
+            FbConnection.CreateDatabase(builder.ToString(), pageSize: 16384);
+            return builder.ToString();
+        }
+
+        private static string WithoutTimestamps(string script) =>
+            string.Join("\n", script.ReplaceLineEndings("\n").Split('\n').Where(l => !l.StartsWith("-- Generated:")));
+
+        private static readonly string DuckDbFile = Path.Combine(Path.GetTempPath(), $"sr-dbtests-{Guid.NewGuid():N}.duckdb");
+
+        [ClassCleanup]
+        public static void DeleteDuckDbFile() => File.Delete(DuckDbFile);
+
+        private static string? EnvironmentConnection(DatabaseProvider provider) => provider == DatabaseProvider.DuckDB
+            ? $"Data Source={DuckDbFile}"
+            : Environment.GetEnvironmentVariable(provider switch
+        {
+            DatabaseProvider.Firebird => "SCRIPTRUNNER_TEST_FIREBIRD",
             DatabaseProvider.PostgreSQL => "SCRIPTRUNNER_TEST_POSTGRES",
             DatabaseProvider.SqlServer => "SCRIPTRUNNER_TEST_SQLSERVER",
             DatabaseProvider.MySQL => "SCRIPTRUNNER_TEST_MYSQL",
@@ -224,6 +431,8 @@ namespace Dnp.ScriptRunner.Tests
                 DatabaseProvider.PostgreSQL => new NpgsqlConnection(cs),
                 DatabaseProvider.SqlServer => new SqlConnection(cs),
                 DatabaseProvider.MySQL => new MySqlConnection(cs),
+                DatabaseProvider.Firebird => new FbConnection(cs),
+                DatabaseProvider.DuckDB => new DuckDBConnection(cs),
                 _ => throw new ArgumentOutOfRangeException(nameof(provider))
             };
             conn.Open();

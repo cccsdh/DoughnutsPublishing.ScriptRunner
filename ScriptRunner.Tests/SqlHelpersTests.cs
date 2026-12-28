@@ -10,6 +10,26 @@ namespace Dnp.ScriptRunner.Tests
         private static string[] Split(string sql, StatementSeparator mode) => SqlHelpers.SplitStatements(sql, mode).ToArray();
 
         [TestMethod]
+        public void FormatSqlLiteral_FirebirdAndDuckDb()
+        {
+            var bytes = new byte[] { 0x00, 0xFF };
+            Assert.AreEqual("TRUE", SqlHelpers.FormatSqlLiteral(true, SqlLiteralProvider.Firebird));
+            Assert.AreEqual("x'00FF'", SqlHelpers.FormatSqlLiteral(bytes, SqlLiteralProvider.Firebird));
+            Assert.AreEqual("FALSE", SqlHelpers.FormatSqlLiteral(false, SqlLiteralProvider.DuckDb));
+            Assert.AreEqual("from_hex('00FF')", SqlHelpers.FormatSqlLiteral(bytes, SqlLiteralProvider.DuckDb));
+        }
+
+        [TestMethod]
+        [DataRow(1L, "BEFORE INSERT")]
+        [DataRow(4L, "AFTER UPDATE")]
+        [DataRow(17L, "BEFORE INSERT OR UPDATE")]
+        [DataRow(114L, "AFTER INSERT OR UPDATE OR DELETE")]
+        [DataRow(8192L, "ON CONNECT")]
+        [DataRow(16385L, null)]
+        public void FirebirdTriggerEvent_DecodesCatalogType(long type, string? expected) =>
+            Assert.AreEqual(expected, FirebirdExecutor.TriggerEvent(type));
+
+        [TestMethod]
         public void GoOnly_IsTheDefaultBehavior()
         {
             CollectionAssert.AreEqual(new[] { "A; B;", "C;" }, Split("A; B;\nGO\nC;", StatementSeparator.GoOnly));

@@ -3,7 +3,7 @@
 The `Dnp.ScriptRunner.Core` library (namespace `Dnp.ScriptRunner`), published on NuGet as `DoughnutsPublishing.ScriptRunner`.
 
 **Embeddable SQL script runner for .NET.** Run `.sql` files, `.txt` script lists and inline SQL against
-**PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2 and SQLite** directly from your own application, and generate
+**PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB and SQLite** directly from your own application, and generate
 schema create scripts (DDL, optionally with data) from a live database.
 
 This is the same engine that powers the [ScriptRunner](https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/) console app's
@@ -22,9 +22,18 @@ Or reference the project from source:
 dotnet add reference path/to/Dnp.ScriptRunner/ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj
 ```
 
-PostgreSQL, SQL Server, MySQL, Oracle and SQLite drivers come with the package. **DB2 only:** IBM ships a separate
+PostgreSQL, SQL Server, MySQL, Oracle, Firebird and SQLite drivers come with the package. **DB2 only:** IBM ships a separate
 driver per OS, so add the one for your platform yourself (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on
-Linux). Applications that never use DB2 don't need it.
+Linux). Applications that never use DB2 don't need it. **DuckDB only:** its native binaries are a large
+download, so add `DuckDB.NET.Data.Full` 2.x yourself if you use it.
+
+### Provider notes
+
+**Firebird** (3 and later) accepts one statement per command:
+- Separate statements with `GO` lines, or use `StatementSeparator.Semicolon`. Procedures, functions and triggers that declare variables need `GO`, because the semicolons before `BEGIN` would split them. `SET TERM` is an isql command and is not supported.
+- With `TransactionPerFile`, a table created in a file cannot be used by later statements in the same file, because Firebird applies DDL at commit. Put DDL and data in separate files.
+
+**DuckDB** ignores `CommandTimeout`; a long statement can still be cancelled. A database file can be opened by one process at a time for writing.
 
 ## Run a folder of scripts
 

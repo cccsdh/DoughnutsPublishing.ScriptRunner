@@ -20,7 +20,9 @@ namespace Dnp.ScriptRunner
         Sqlite,
         MySQL,
         Oracle,
-        DB2
+        DB2,
+        Firebird,
+        DuckDB
     }
 
     /// <summary>What to do after a statement fails.</summary>

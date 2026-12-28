@@ -14,8 +14,8 @@
     <Authors>S. Doug Hunt</Authors>
     <Company>Doughnuts Publishing</Company>
     <Copyright>© 2026 Doughnuts Publishing</Copyright>
-    <Description>Embeddable SQL script runner and migration tool for .NET. Run .sql files, script lists and inline SQL against PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite from your own application, apply only new scripts with a checksummed migration journal, and generate schema create scripts (DDL and data) from a live database.</Description>
-    <PackageTags>sql;sql-script-runner;database;migration;migrations;database-migrations;schema-migrations;schema;ddl;postgresql;sqlserver;mysql;oracle;db2;sqlite;devops;ci-cd</PackageTags>
+    <Description>Embeddable SQL script runner and migration tool for .NET. Run .sql files, script lists and inline SQL against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite from your own application, apply only new scripts with a checksummed migration journal, and generate schema create scripts (DDL and data) from a live database.</Description>
+    <PackageTags>sql;sql-script-runner;database;migration;migrations;database-migrations;schema-migrations;schema;ddl;postgresql;sqlserver;mysql;oracle;db2;firebird;duckdb;sqlite;devops;ci-cd</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner</RepositoryUrl>
@@ -38,6 +38,7 @@
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="FirebirdSql.Data.FirebirdClient" Version="10.3.4" />
     <PackageReference Include="MySql.Data" Version="26.10.0" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
@@ -47,5 +48,8 @@
          IBM.Data.Db2. The library only compiles against it; the host application references the package for its
          platform so the matching native client is deployed. -->
     <PackageReference Include="Net.IBM.Data.Db2" Version="10.0.0.400" IncludeAssets="compile" PrivateAssets="all" />
+    <!-- DuckDB's native binaries for every platform come to over 100 MB, so they are opt-in too: the library only
+         compiles against the driver and applications that use DuckDB reference DuckDB.NET.Data.Full themselves. -->
+    <PackageReference Include="DuckDB.NET.Data.Full" Version="2.0.1" IncludeAssets="compile" PrivateAssets="all" />
   </ItemGroup>
 </Project>

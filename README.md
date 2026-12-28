@@ -3,7 +3,7 @@
 [![Windows Build and Release](https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/actions/workflows/build-windows.yml/badge.svg)](https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/actions/workflows/build-windows.yml)
 [![Linux Build and Release](https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/actions/workflows/build-linux.yml/badge.svg)](https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/actions/workflows/build-linux.yml)
 
-ScriptRunner is a free, open-source **SQL script runner** for **PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2 and SQLite**, built on .NET 10. Use it three ways, all backed by the same engine:
+ScriptRunner is a free, open-source **SQL script runner** for **PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB and SQLite**, built on .NET 10. Use it three ways, all backed by the same engine:
 
 | Mode | Use it for |
 |---|---|
@@ -20,7 +20,7 @@ For a walkthrough of every interactive prompt, including the schema create scrip
 
 ## Key features
 
-- One SQL script runner for six database providers: PostgreSQL, SQL Server, MySQL, Oracle, DB2 and SQLite
+- One SQL script runner for eight database providers: PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite
 - Three ways to run: interactive console UI, non-interactive CLI, or direct calls from your own .NET code
 - Run one-off or batched scripts, `.txt` script lists with nested `>>` references and `#` / `--` comments (so a list can document the release), and `GO`-separated batches
 - Embed JSON, XML or text files into statements with `<DnPJson>`, `<DnPXml>` and `<DnPTxt>` tags
@@ -70,7 +70,7 @@ dotnet tool install DoughnutsPublishing.ScriptRunner.Tool
 dotnet scriptrunner --help          # local tools run through dotnet
 ```
 
-The tool includes the example scripts. Copy them to a folder of your own with `scriptrunner --copy-examples ./scriptrunner-examples`; the `sqlite` set runs without a database server.
+The tool includes the example scripts. Copy them to a folder of your own with `scriptrunner --copy-examples ./scriptrunner-examples`; the `sqlite` and `duckdb` sets run without a database server.
 
 ## Build
 
@@ -89,6 +89,8 @@ dotnet publish ./ScriptRunner/Dnp.ScriptRunner.csproj -c Release -r linux-x64 --
 ```
 
 The DB2 driver comes from a different IBM package on each platform (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on Linux). The console project picks the right one from the runtime identifier; the Core library only compiles against it.
+
+DuckDB works the same way: its native binaries for all platforms are a large download, so the console project includes `DuckDB.NET.Data.Full` and the Core library only compiles against it.
 
 ## Run
 
@@ -122,7 +124,7 @@ Run `Dnp.ScriptRunner --help` for the full list. The main options:
 
 | Option | Meaning |
 |---|---|
-| `-p`, `--provider` | PostgreSQL, SqlServer, Sqlite, MySQL, Oracle or DB2 (case-insensitive) |
+| `-p`, `--provider` | PostgreSQL, SqlServer, Sqlite, MySQL, Oracle, DB2, Firebird or DuckDB (case-insensitive) |
 | `-c`, `--connection` | Connection string. If omitted, read from the `SCRIPTRUNNER_CONNECTION` environment variable, which keeps passwords out of the command line |
 | `-d`, `--dir` | Scripts directory. With no files named, every `.sql`/`.txt` file in it runs in name order |
 | `file ...` | Specific `.sql` / `.txt` files to run, in order, relative to the scripts directory or absolute |
@@ -202,7 +204,7 @@ dotnet add package DoughnutsPublishing.ScriptRunner
 dotnet add reference path/to/Dnp.ScriptRunner/ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj
 ```
 
-If you use DB2, also add IBM's driver package for your platform (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on Linux). The full API reference, options table and more examples are in [ScriptRunner.Core/README.md](ScriptRunner.Core/README.md).
+If you use DuckDB, also add `DuckDB.NET.Data.Full`. If you use DB2, also add IBM's driver package for your platform (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on Linux). The full API reference, options table and more examples are in [ScriptRunner.Core/README.md](ScriptRunner.Core/README.md).
 
 
 ## Project layout
@@ -244,9 +246,15 @@ Each object is generated using the target database's own native DDL-reflection m
 | MySQL | `CREATE SCHEMA IF NOT EXISTS` + `USE` (schema = database in MySQL) | `SHOW CREATE TABLE` | `SHOW CREATE VIEW` / `PROCEDURE` / `FUNCTION` / `TRIGGER` |
 | Oracle | Not applicable (schema = the connected user) | `DBMS_METADATA.GET_DDL('TABLE', ...)` | `DBMS_METADATA.GET_DDL('VIEW'/'FUNCTION'/'PROCEDURE'/'TRIGGER', ...)` |
 | DB2 | `CREATE SCHEMA` | `SYSCAT.COLUMNS` + `SYSCAT.TABCONST` / `SYSCAT.REFERENCES` / `SYSCAT.INDEXES` | `SYSCAT.VIEWS` / `SYSCAT.ROUTINES` / `SYSCAT.TRIGGERS` (`TEXT` column) |
+| Firebird | Not applicable (no schema concept) | `RDB$RELATION_FIELDS` + `RDB$RELATION_CONSTRAINTS` / `RDB$INDICES` (statements separated by `GO`) | `RDB$RELATIONS` / `RDB$FUNCTIONS` / `RDB$PROCEDURES` / `RDB$TRIGGERS` stored source |
+| DuckDB | `CREATE SCHEMA IF NOT EXISTS` | Stored SQL from `duckdb_tables()` / `duckdb_indexes()` | `duckdb_views()` and macros from `duckdb_functions()` (DuckDB has no procedures or triggers) |
 | SQLite | Not applicable (no schema concept) | Original `CREATE TABLE` text from `sqlite_master` | Also read directly from `sqlite_master` (SQLite has no stored procedure/function concept) |
 
 If a particular object can't be scripted (for example, a permissions issue on one table), a `-- Failed to generate DDL for ...` comment is written in its place and generation continues with the remaining objects.
+
+**Provider notes:**
+- Firebird packages, DDL triggers, external tables and array columns are not scripted; a comment marks each one. Use `isql -x` for those.
+- DuckDB does not report the default values of macro parameters, so they are missing from the generated macros.
 
 **Notes on the data option:**
 - Values are formatted from each column's actual type (numbers unquoted, strings quoted and escaped, dates/binary formatted per provider).
@@ -292,16 +300,18 @@ Follow existing coding styles and include unit/integration tests for new behavio
 
 ### Running the tests
 
-`dotnet test` runs the unit tests and the SQLite engine tests. The database tests (`DatabaseIntegrationTests`) run against real PostgreSQL, SQL Server and MySQL servers, and are skipped unless a connection string is set for that database. The `Database Tests` workflow runs them in CI against service containers. To run them locally with Docker:
+`dotnet test` runs the unit tests and the SQLite and DuckDB engine tests. The other database tests (`DatabaseIntegrationTests`) run against real PostgreSQL, SQL Server, MySQL and Firebird servers, and are skipped unless a connection string is set for that database. The `Database Tests` workflow runs them in CI against service containers. To run them locally with Docker:
 
 ```bash
 docker run -d --rm --name sr-pg -e POSTGRES_PASSWORD=ScriptRunner_Test1 -e POSTGRES_DB=srtest -p 5432:5432 postgres:17
 docker run -d --rm --name sr-mssql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=ScriptRunner_Test1 -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
 docker run -d --rm --name sr-mysql -e MYSQL_ROOT_PASSWORD=ScriptRunner_Test1 -e MYSQL_DATABASE=srtest -p 3306:3306 mysql:8.4
+docker run -d --rm --name sr-fb -e FIREBIRD_ROOT_PASSWORD=ScriptRunner_Test1 -e FIREBIRD_DATABASE=srtest.fdb -e FIREBIRD_DATABASE_DEFAULT_CHARSET=UTF8 -p 3050:3050 firebirdsql/firebird:5
 
 export SCRIPTRUNNER_TEST_POSTGRES="Host=localhost;Port=5432;Database=srtest;Username=postgres;Password=ScriptRunner_Test1"
 export SCRIPTRUNNER_TEST_SQLSERVER="Server=localhost,1433;Database=master;User Id=sa;Password=ScriptRunner_Test1;TrustServerCertificate=True"
 export SCRIPTRUNNER_TEST_MYSQL="Server=localhost;Port=3306;Database=srtest;User ID=root;Password=ScriptRunner_Test1;AllowPublicKeyRetrieval=True"
+export SCRIPTRUNNER_TEST_FIREBIRD="DataSource=localhost;Port=3050;Database=/var/lib/firebird/data/srtest.fdb;User=SYSDBA;Password=ScriptRunner_Test1;Charset=UTF8"
 dotnet test --filter "TestCategory=Database"
 ```
 
