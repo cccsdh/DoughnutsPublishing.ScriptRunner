@@ -14,8 +14,8 @@
     <Authors>S. Doug Hunt</Authors>
     <Company>Doughnuts Publishing</Company>
     <Copyright>© 2026 Doughnuts Publishing</Copyright>
-    <Description>Embeddable SQL script runner and migration tool for .NET. Run .sql files, script lists and inline SQL against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite from your own application, apply only new scripts with a checksummed migration journal, and generate schema create scripts (DDL and data) from a live database.</Description>
-    <PackageTags>sql;sql-script-runner;database;migration;migrations;database-migrations;schema-migrations;schema;ddl;postgresql;sqlserver;mysql;oracle;db2;firebird;duckdb;sqlite;devops;ci-cd</PackageTags>
+    <Description>Embeddable SQL script runner and migration tool for .NET. Run .sql files, script lists and inline SQL against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB, H2 and SQLite from your own application, apply only new scripts with a checksummed migration journal, and generate schema create scripts (DDL and data) from a live database.</Description>
+    <PackageTags>sql;sql-script-runner;database;migration;migrations;database-migrations;schema-migrations;schema;ddl;postgresql;sqlserver;mysql;oracle;db2;firebird;duckdb;h2;sqlite;devops;ci-cd</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner</RepositoryUrl>
@@ -38,6 +38,9 @@
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Includes the H2 engine for local files. Java itself is up to the host: installed, or a DoughnutsPublishing.H2DB.Server.Runtime
+         package for its platform. -->
+    <PackageReference Include="DoughnutsPublishing.H2DB.Server" Version="2026.12.28.2" />
     <PackageReference Include="FirebirdSql.Data.FirebirdClient" Version="10.3.4" />
     <PackageReference Include="MySql.Data" Version="26.10.0" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />

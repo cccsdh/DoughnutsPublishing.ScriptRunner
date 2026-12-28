@@ -28,8 +28,8 @@
     <Authors>S. Doug Hunt</Authors>
     <Company>Doughnuts Publishing</Company>
     <Copyright>© 2026 Doughnuts Publishing</Copyright>
-    <Description>ScriptRunner as a .NET tool: run SQL scripts and migrations against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite from an interactive console UI or the command line (CI/CD), with a checksummed migration journal and schema create script generation. Install with dotnet tool install -g DoughnutsPublishing.ScriptRunner.Tool and run scriptrunner.</Description>
-    <PackageTags>sql;sql-script-runner;database;migration;migrations;database-migrations;dotnet-tool;cli;postgresql;sqlserver;mysql;oracle;db2;firebird;duckdb;sqlite;devops;ci-cd</PackageTags>
+    <Description>ScriptRunner as a .NET tool: run SQL scripts and migrations against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB, H2 and SQLite from an interactive console UI or the command line (CI/CD), with a checksummed migration journal and schema create script generation. Install with dotnet tool install -g DoughnutsPublishing.ScriptRunner.Tool and run scriptrunner.</Description>
+    <PackageTags>sql;sql-script-runner;database;migration;migrations;database-migrations;dotnet-tool;cli;postgresql;sqlserver;mysql;oracle;db2;firebird;duckdb;h2;sqlite;devops;ci-cd</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner</RepositoryUrl>
@@ -54,12 +54,15 @@
     <ProjectReference Include="..\ScriptRunner.Core\Dnp.ScriptRunner.Core.csproj" />
   </ItemGroup>
   <!-- IBM ships a separate DB2 driver package per OS; both expose the IBM.Data.Db2 namespace. The Core library only
-       compiles against it, so the app supplies the runtime driver for its platform. -->
+       compiles against it, so the app supplies the runtime driver for its platform. The same goes for the Java
+       runtime that opens local H2 files. -->
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('linux'))">
     <PackageReference Include="Net.IBM.Data.Db2-lnx" Version="10.0.0.400" />
+    <PackageReference Include="DoughnutsPublishing.H2DB.Server.Runtime.linux-x64" Version="2026.12.28.2" />
   </ItemGroup>
   <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('linux'))">
     <PackageReference Include="Net.IBM.Data.Db2" Version="10.0.0.400" />
+    <PackageReference Include="DoughnutsPublishing.H2DB.Server.Runtime.win-x64" Version="2026.12.28.2" />
   </ItemGroup>
   <!-- The Core library only compiles against DuckDB; the app supplies the driver and its native binaries. -->
   <ItemGroup>

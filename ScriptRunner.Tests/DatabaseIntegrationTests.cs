@@ -1,3 +1,5 @@
+using DoughnutsPublishing.H2DB;
+using DoughnutsPublishing.H2DB.Server;
 using DuckDB.NET.Data;
 using FirebirdSql.Data.FirebirdClient;
 using Microsoft.Data.SqlClient;
@@ -19,7 +21,9 @@ namespace Dnp.ScriptRunner.Tests
     /// Runs the engine against real PostgreSQL, SQL Server, MySQL and Firebird servers. Each provider's tests run only
     /// when its connection string is in the environment (SCRIPTRUNNER_TEST_POSTGRES, SCRIPTRUNNER_TEST_SQLSERVER,
     /// SCRIPTRUNNER_TEST_MYSQL, SCRIPTRUNNER_TEST_FIREBIRD), as in the database-tests workflow; otherwise they are
-    /// reported as skipped. DuckDB needs no server, so its tests always run, against a temporary file.
+    /// reported as skipped. DuckDB and H2 need no server, so their tests always run, against temporary files.
+    /// The H2 file starts as a copy of the default H2 test database when this machine has one: the file named by
+    /// H2DB_TEST_DATABASE, or the one that build/testdb/convert.sh in the DoughnutsPublishing.H2DB repository creates.
     /// Every test uses its own uniquely named tables, so runs never see each other's data.
     /// </summary>
     [TestClass]
@@ -58,6 +62,7 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.MySQL)]
         [DataRow(DatabaseProvider.Firebird)]
         [DataRow(DatabaseProvider.DuckDB)]
+        [DataRow(DatabaseProvider.H2)]
         public async Task Journal_AppliesEachScriptOnce(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -88,6 +93,7 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.MySQL)]
         [DataRow(DatabaseProvider.Firebird)]
         [DataRow(DatabaseProvider.DuckDB)]
+        [DataRow(DatabaseProvider.H2)]
         public async Task Journal_ChangedScriptStopsTheRun(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -111,6 +117,7 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.MySQL)]
         [DataRow(DatabaseProvider.Firebird)]
         [DataRow(DatabaseProvider.DuckDB)]
+        [DataRow(DatabaseProvider.H2)]
         public async Task TransactionPerFile_RollsBackFailedFile(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -156,9 +163,12 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.MySQL, "1146")]
         [DataRow(DatabaseProvider.Firebird, "42000")]
         [DataRow(DatabaseProvider.DuckDB, "Catalog")]
+        [DataRow(DatabaseProvider.H2, "42S02")]
         public async Task Failure_ReportsProviderErrorCode(DatabaseProvider provider, string expectedCode)
         {
             var cs = await ConnectionFor(provider);
+            // H2 has a different code for a missing table when the database has no tables at all
+            if (provider == DatabaseProvider.H2) Exec(provider, $"CREATE TABLE {Table(provider, "items")} (id INT)");
             Write("001_bad.sql", $"SELECT * FROM {Table(provider, "missing")}");
 
             var result = await SqlScriptRunner.RunAsync(Options(provider, cs, journal: null));
@@ -175,6 +185,8 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.Firebird, StatementSeparator.GoOnly)]
         [DataRow(DatabaseProvider.DuckDB, StatementSeparator.Semicolon)]
         [DataRow(DatabaseProvider.DuckDB, StatementSeparator.GoOnly)]
+        [DataRow(DatabaseProvider.H2, StatementSeparator.Semicolon)]
+        [DataRow(DatabaseProvider.H2, StatementSeparator.GoOnly)]
         public async Task SeparatorsAndVariables_Work(DatabaseProvider provider, StatementSeparator separator)
         {
             var cs = await ConnectionFor(provider);
@@ -359,6 +371,107 @@ namespace Dnp.ScriptRunner.Tests
         }
 
         [TestMethod]
+        public async Task H2_GeneratedScriptRecreatesTheDatabase()
+        {
+            var source = $"File={Path.Combine(_dir, "source")};User=sa;Password=one;Create=true";
+            var target = $"File={Path.Combine(_dir, "target")};User=other;Password=two;Create=true";
+            const string setup = """
+                CREATE SCHEMA app;
+                CREATE DOMAIN app.code AS VARCHAR(10) DEFAULT 'x' CHECK (VALUE <> '');
+                CREATE SEQUENCE sq START WITH 10 INCREMENT BY 5;
+                CREATE TABLE zparent (id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, code app.code UNIQUE, "Mixed ""Case" NUMERIC(9,2) DEFAULT 1.5, twice INT GENERATED ALWAYS AS (id * 2), favourite INT);
+                CREATE TABLE app.achild (id INT DEFAULT NEXT VALUE FOR public.sq, pid INT REFERENCES public.zparent(id), e ENUM('a', 'it''s'), b BLOB, c CLOB,
+                    arr INT ARRAY, ts TIMESTAMP(9) WITH TIME ZONE, iv INTERVAL DAY TO SECOND, u UUID, j JSON, big NUMERIC(40, 1));
+                ALTER TABLE zparent ADD UNIQUE (favourite);
+                ALTER TABLE app.achild ADD UNIQUE (id);
+                ALTER TABLE zparent ADD FOREIGN KEY (favourite) REFERENCES app.achild(id);
+                CREATE INDEX ix_code ON zparent (code, favourite DESC);
+                CREATE VIEW v_parent AS SELECT id, code FROM zparent;
+                CREATE VIEW app.a_v AS SELECT * FROM public.v_parent;
+                CREATE ALIAS twice_of AS 'int twiceOf(int x) { return x * 2; }';
+                CREATE USER bob PASSWORD 'secret';
+                CREATE ROLE reader;
+                GRANT SELECT ON zparent TO bob;
+                GRANT SELECT ON zparent TO reader;
+                INSERT INTO zparent (code) VALUES ('O''H' || CHAR(10) || 'GO' || CHAR(10)), (NULL);
+                INSERT INTO app.achild VALUES (1, 1, 'it''s', x'00ff', 'tiny; é€', ARRAY[1, NULL], TIMESTAMP WITH TIME ZONE '2024-02-29 13:14:15.123456789+05:45',
+                    INTERVAL '-1 02:03:04.5' DAY TO SECOND, '6f9619ff-8b86-d011-b42d-00c04fc964ff', JSON '{"a":"it''s"}', 123456789012345678901234567890123456789.5);
+                INSERT INTO app.achild (pid, b, c) VALUES (2, CAST(REPEAT('q', 20000) AS VARBINARY), REPEAT('é€', 10000));
+                UPDATE zparent SET favourite = 1 WHERE id = 1;
+                """;
+            AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.H2, source) { StatementSeparator = StatementSeparator.Semicolon }, setup));
+
+            var script = SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.H2, source, includeData: true);
+            Assert.DoesNotContain("CREATE USER", script);
+            Assert.DoesNotContain("BOB", script);
+            Assert.Contains("TO \"READER\"", script);
+            AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.H2, target), script));
+
+            Assert.AreEqual(WithoutTimestamps(script),
+                WithoutTimestamps(SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.H2, target, includeData: true)));
+
+            await using var db = await H2LocalServer.OpenConnectionAsync(target);
+            Assert.AreEqual("O'H\nGO\n", await db.QueryScalarAsync("SELECT code FROM app.a_v WHERE id = 1"));
+            Assert.AreEqual(string.Concat(Enumerable.Repeat("é€", 10000)), await db.QueryScalarAsync("SELECT c FROM app.achild WHERE pid = 2"));
+            Assert.AreEqual(42, await db.QueryScalarAsync("SELECT twice_of(21)"));
+            await Assert.ThrowsAsync<H2Exception>(() => db.ExecuteAsync("INSERT INTO app.achild (pid) VALUES (99)"), "foreign keys must be enforced again");
+        }
+
+        [TestMethod]
+        public async Task H2_RealDatabaseIsRebuiltFromItsScript()
+        {
+            if (H2DefaultDatabase == null) Assert.Inconclusive("This machine has no default H2 test database.");
+            File.Copy(H2DefaultDatabase!, Path.Combine(_dir, "source.mv.db"));
+            var source = $"File={Path.Combine(_dir, "source")};User=sa";
+            var target = $"File={Path.Combine(_dir, "target")};User=sa;Create=true";
+            var script = SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.H2, source, includeData: true);
+            AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.H2, target), script));
+
+            // Not AreEqual: a failure would print the whole database
+            Assert.IsTrue(WithoutTimestamps(script) == WithoutTimestamps(SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.H2, target, includeData: true)),
+                "the rebuilt database has a different script");
+            await using var original = await H2LocalServer.OpenConnectionAsync(source);
+            await using var rebuilt = await H2LocalServer.OpenConnectionAsync(target);
+            foreach (var sql in new[] { "SELECT COUNT(*) FROM readerware", "SELECT SUM(CAST(OCTET_LENGTH(image_data) AS BIGINT)) FROM full_images", "SELECT SUM(list_price) FROM readerware" })
+                Assert.AreEqual(await original.QueryScalarAsync(sql), await rebuilt.QueryScalarAsync(sql), sql);
+        }
+
+        [TestMethod]
+        [DataRow("CLOB")]
+        [DataRow("JSON")]
+        public async Task H2_WorkflowUpsertInsertsThenUpdates(string jsonType)
+        {
+            var cs = await ConnectionFor(DatabaseProvider.H2);
+            Exec(DatabaseProvider.H2, "DROP TABLE IF EXISTS Workflows");
+            Exec(DatabaseProvider.H2, $"CREATE TABLE Workflows (Name VARCHAR(50), JsonDefinition {jsonType}, IsProduction INT, IsActive INT, IsValid INT, CreatedAt TIMESTAMP, UpdatedAt TIMESTAMP, Version INT)");
+            foreach (var version in new[] { 1, 2 })
+            {
+                Write("wf.json", $"{{ \"v\": {version} }}");
+                Write("001.sql", $"INSERT INTO Workflows (Name, JsonDefinition, IsProduction, IsActive, IsValid, CreatedAt, UpdatedAt, Version) VALUES ('w', <DnPJson>wf.json</DnPJson>, 0, 1, 1, NOW(), NOW(), {version})");
+                var options = Options(DatabaseProvider.H2, cs, journal: null);
+                options.EnableWorkflowUpsert = true;
+                AssertSucceeded(await SqlScriptRunner.RunAsync(options));
+                CollectionAssert.AreEqual(new[] { $"{{\"v\":{version}}}" }, Rows(DatabaseProvider.H2, $"SELECT JsonDefinition FROM Workflows WHERE Version = {version}"));
+            }
+            Assert.AreEqual(1L, Scalar(DatabaseProvider.H2, "SELECT COUNT(*) FROM Workflows"));
+        }
+
+        [TestMethod]
+        public async Task H2_StopsStatementsOnTimeoutAndCancellation()
+        {
+            const string endless = "SELECT COUNT(*) FROM SYSTEM_RANGE(1, 100000000) a, SYSTEM_RANGE(1, 100000) b WHERE a.x + b.x = 7";
+            var options = Options(DatabaseProvider.H2, await ConnectionFor(DatabaseProvider.H2), journal: null);
+            options.CommandTimeout = 1;
+            var result = await SqlScriptRunner.RunSqlAsync(options, endless);
+            Assert.HasCount(1, result.Failures);
+            Assert.IsInstanceOfType<TimeoutException>(result.Failures[0].Exception);
+
+            options.CommandTimeout = 0;
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+            await Assert.ThrowsAsync<OperationCanceledException>(() => SqlScriptRunner.RunSqlAsync(options, endless, cts.Token));
+        }
+
+        [TestMethod]
         public async Task Firebird_IgnoresBatchesWithOnlyComments()
         {
             var cs = await ConnectionFor(DatabaseProvider.Firebird);
@@ -382,11 +495,38 @@ namespace Dnp.ScriptRunner.Tests
 
         private static readonly string DuckDbFile = Path.Combine(Path.GetTempPath(), $"sr-dbtests-{Guid.NewGuid():N}.duckdb");
 
+        private static readonly string H2File = Path.Combine(Path.GetTempPath(), $"sr-dbtests-{Guid.NewGuid():N}");
+
+        // Keeps the engine running between the many short connections of the tests
+        private static readonly Lazy<Task<H2LocalServer>> H2Engine = new(() =>
+        {
+            if (H2DefaultDatabase != null) File.Copy(H2DefaultDatabase, H2File + ".mv.db");
+            return H2LocalServer.StartAsync(H2File);
+        });
+
+        private static readonly string? H2DefaultDatabase = FindH2DefaultDatabase();
+
+        private static string? FindH2DefaultDatabase()
+        {
+            if (Environment.GetEnvironmentVariable("H2DB_TEST_DATABASE") is { Length: > 0 } configured)
+                return File.Exists(configured) ? configured : throw new FileNotFoundException("H2DB_TEST_DATABASE names a missing file.", configured);
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DoughnutsPublishing", "H2DB", "testdata", "readerware.mv.db");
+            return File.Exists(path) ? path : null;
+        }
+
         [ClassCleanup]
-        public static void DeleteDuckDbFile() => File.Delete(DuckDbFile);
+        public static async Task DeleteDatabaseFiles()
+        {
+            File.Delete(DuckDbFile);
+            if (H2Engine.IsValueCreated) await (await H2Engine.Value).DisposeAsync();
+            File.Delete(H2File + ".mv.db");
+            File.Delete(H2File + ".trace.db");
+        }
 
         private static string? EnvironmentConnection(DatabaseProvider provider) => provider == DatabaseProvider.DuckDB
             ? $"Data Source={DuckDbFile}"
+            : provider == DatabaseProvider.H2
+            ? $"File={H2File};User=sa;Create=true"
             : Environment.GetEnvironmentVariable(provider switch
         {
             DatabaseProvider.Firebird => "SCRIPTRUNNER_TEST_FIREBIRD",
@@ -414,6 +554,7 @@ namespace Dnp.ScriptRunner.Tests
             {
                 try
                 {
+                    if (provider == DatabaseProvider.H2) { await H2Engine.Value; return; }
                     using var conn = Open(provider, cs);
                     return;
                 }
@@ -459,8 +600,20 @@ namespace Dnp.ScriptRunner.Tests
         private static void AssertSucceeded(ScriptRunResult result) =>
             Assert.IsTrue(result.Success, string.Join(Environment.NewLine, result.Failures.Select(f => $"{f.FilePath} #{f.StatementNumber}: {f.Error}")));
 
+        private static List<object?> H2FirstColumn(string sql) => Task.Run(async () =>
+        {
+            await using var db = await H2LocalServer.OpenConnectionAsync(EnvironmentConnection(DatabaseProvider.H2)!);
+            var values = new List<object?>();
+            await using var statement = await db.PrepareAsync(sql);
+            if (!statement.IsQuery) { await statement.ExecuteAsync(); return values; }
+            await using var result = await statement.QueryAsync();
+            while (await result.ReadAsync()) values.Add(result.GetValue(0));
+            return values;
+        }).GetAwaiter().GetResult();
+
         private static void Exec(DatabaseProvider provider, string sql)
         {
+            if (provider == DatabaseProvider.H2) { H2FirstColumn(sql); return; }
             using var conn = Open(provider, EnvironmentConnection(provider)!);
             using var cmd = conn.CreateCommand();
             cmd.CommandText = sql;
@@ -469,6 +622,7 @@ namespace Dnp.ScriptRunner.Tests
 
         private static long Scalar(DatabaseProvider provider, string sql)
         {
+            if (provider == DatabaseProvider.H2) return Convert.ToInt64(H2FirstColumn(sql)[0]);
             using var conn = Open(provider, EnvironmentConnection(provider)!);
             using var cmd = conn.CreateCommand();
             cmd.CommandText = sql;
@@ -477,6 +631,7 @@ namespace Dnp.ScriptRunner.Tests
 
         private static string[] Rows(DatabaseProvider provider, string sql)
         {
+            if (provider == DatabaseProvider.H2) return H2FirstColumn(sql).Select(v => Convert.ToString(v)!.Trim()).ToArray();
             using var conn = Open(provider, EnvironmentConnection(provider)!);
             using var cmd = conn.CreateCommand();
             cmd.CommandText = sql;

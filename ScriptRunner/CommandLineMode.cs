@@ -111,7 +111,7 @@ namespace Dnp.ScriptRunner
             }
 
             AnsiConsole.MarkupLine($"[green]Copied {copied} example file(s) to {Markup.Escape(destination)}[/] (existing files were left unchanged).");
-            AnsiConsole.MarkupLine("[grey]Start with README.txt; the sqlite and duckdb folders run without a database server.[/]");
+            AnsiConsole.MarkupLine("[grey]Start with README.txt; the sqlite, duckdb and h2 folders run without a database server.[/]");
             return ExitCodes.Success;
         }
 
@@ -317,7 +317,7 @@ namespace Dnp.ScriptRunner
                 Separator.AcceptOnlyFromAmong("go", "semicolon", "oracle-slash");
                 Output.AcceptOnlyFromAmong("text", "json");
 
-                Root = new RootCommand("ScriptRunner: run SQL scripts against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite. Run with no arguments for the interactive mode.")
+                Root = new RootCommand("ScriptRunner: run SQL scripts against PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB, H2 and SQLite. Run with no arguments for the interactive mode.")
                 {
                     Provider, Connection, Dir, Files, OnError, Vars, DryRun, TransactionPerFile, Journal, JournalTable,
                     JournalMismatch, Separator, Timeout, LogDir, Output, Save, WorkflowUpsert, CopyExamples

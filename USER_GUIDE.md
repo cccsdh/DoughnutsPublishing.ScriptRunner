@@ -27,6 +27,7 @@ The command-line examples in this guide use `Dnp.ScriptRunner`; with the .NET to
   DB2
   Firebird
   DuckDB
+  H2
 ```
 
 Use the arrow keys to pick a provider and press Enter. This guide continues with **PostgreSQL** as the example, but the same prompts appear for every supported provider.
@@ -252,7 +253,7 @@ With `--journal`, ScriptRunner keeps a table (`ScriptRunnerJournal` by default; 
 - If a recorded file's contents have changed, the run fails and stops, because the database and the scripts no longer agree. Pass `--journal-mismatch warn` to skip such files with a warning instead. A change of line endings only (CRLF/LF) is not a change.
 - Files are keyed by their path relative to the scripts directory, so keep that directory the same between runs.
 
-### Firebird and DuckDB
+### Firebird, DuckDB and H2
 
 **Firebird** (3 and later) accepts one statement per command:
 - Separate statements with `GO` lines, or use `--separator semicolon`. Procedures, functions and triggers that declare variables need `GO`, because the semicolons before `BEGIN` would split them. `SET TERM` is an isql command and is not supported.
@@ -260,9 +261,16 @@ With `--journal`, ScriptRunner keeps a table (`ScriptRunnerJournal` by default; 
 
 **DuckDB** ignores `--timeout`; a long statement can still be cancelled. A database file can be opened by one process at a time for writing.
 
+**H2** (2.0.202 and later) works with files and servers:
+- `File=C:\data\app;User=sa;Create=true` opens a local database file, created if missing. This runs the H2 engine in a separate Java process for the duration of the run. The release downloads and the .NET tool include Java.
+- `Server=localhost;Port=9092;Database=~/app;User=sa` or `jdbc:h2:tcp://localhost/~/app;USER=sa` connects to a running H2 server and needs no Java.
+- A file can be open in one application at a time. Files written by an older H2 release may have to be upgraded with H2's own tools first.
+- Most DDL statements commit the current transaction, so they cannot be rolled back.
+- Generated scripts leave out users and grants to them, and need an administrator's connection.
+
 ### Other options
 
-- `--transaction-per-file`: each `.sql` file runs in a transaction, which is rolled back if any statement in the file fails (or the run is cancelled). With `--journal`, the journal row is written in the same transaction. MySQL and Oracle commit DDL implicitly, so on those databases `CREATE`/`ALTER`/`DROP` statements cannot be rolled back. On PostgreSQL, statements after a failure inside the transaction also fail, so combine it with the default `--on-error stop`.
+- `--transaction-per-file`: each `.sql` file runs in a transaction, which is rolled back if any statement in the file fails (or the run is cancelled). With `--journal`, the journal row is written in the same transaction. MySQL, Oracle and H2 commit DDL implicitly, so on those databases `CREATE`/`ALTER`/`DROP` statements cannot be rolled back. On PostgreSQL, statements after a failure inside the transaction also fail, so combine it with the default `--on-error stop`.
 - `--var Name=Value` (repeatable): replaces `$(Name)` tokens in scripts, sqlcmd style. Names not given with `--var` are looked up in environment variables. An unknown name fails the statement. Substitution only happens when at least one `--var` is given, so scripts that happen to contain `$(` are unaffected otherwise.
 - `--dry-run`: lists the files and the statements that would run, with variables and embedded files resolved, without executing anything. It doesn't connect to the database unless `--journal` is also given (to find out which files would be skipped).
 - `--separator semicolon`: also splits scripts on `;` (outside strings, comments, `$$` bodies and `BEGIN…END` blocks), for drivers that accept one statement per command. `--separator oracle-slash` follows SQL*Plus conventions: a line containing only `/` ends a PL/SQL block, and plain statements are split on `;` with the semicolon removed.

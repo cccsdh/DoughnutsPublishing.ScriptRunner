@@ -37,6 +37,10 @@ examples/
     01_create_db_and_schema.sql
     02_insert_countries.sql
     duckdb_Scripts.txt
+  h2/ (Verified)
+    01_create_db_and_schema.sql
+    02_insert_countries.sql
+    h2_Scripts.txt
 
 
 Instructions:

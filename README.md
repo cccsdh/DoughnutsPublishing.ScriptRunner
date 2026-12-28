@@ -3,7 +3,7 @@
 [![Windows Build and Release](https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/actions/workflows/build-windows.yml/badge.svg)](https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/actions/workflows/build-windows.yml)
 [![Linux Build and Release](https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/actions/workflows/build-linux.yml/badge.svg)](https://github.com/cccsdh/DoughnutsPublishing.ScriptRunner/actions/workflows/build-linux.yml)
 
-ScriptRunner is a free, open-source **SQL script runner** for **PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB and SQLite**, built on .NET 10. Use it three ways, all backed by the same engine:
+ScriptRunner is a free, open-source **SQL script runner** for **PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB, H2 and SQLite**, built on .NET 10. Use it three ways, all backed by the same engine:
 
 | Mode | Use it for |
 |---|---|
@@ -20,7 +20,7 @@ For a walkthrough of every interactive prompt, including the schema create scrip
 
 ## Key features
 
-- One SQL script runner for eight database providers: PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB and SQLite
+- One SQL script runner for nine database providers: PostgreSQL, SQL Server, MySQL, Oracle, DB2, Firebird, DuckDB, H2 and SQLite
 - Three ways to run: interactive console UI, non-interactive CLI, or direct calls from your own .NET code
 - Run one-off or batched scripts, `.txt` script lists with nested `>>` references and `#` / `--` comments (so a list can document the release), and `GO`-separated batches
 - Embed JSON, XML or text files into statements with `<DnPJson>`, `<DnPXml>` and `<DnPTxt>` tags
@@ -70,7 +70,7 @@ dotnet tool install DoughnutsPublishing.ScriptRunner.Tool
 dotnet scriptrunner --help          # local tools run through dotnet
 ```
 
-The tool includes the example scripts. Copy them to a folder of your own with `scriptrunner --copy-examples ./scriptrunner-examples`; the `sqlite` and `duckdb` sets run without a database server.
+The tool includes the example scripts. Copy them to a folder of your own with `scriptrunner --copy-examples ./scriptrunner-examples`; the `sqlite`, `duckdb` and `h2` sets run without a database server.
 
 ## Build
 
@@ -91,6 +91,8 @@ dotnet publish ./ScriptRunner/Dnp.ScriptRunner.csproj -c Release -r linux-x64 --
 The DB2 driver comes from a different IBM package on each platform (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on Linux). The console project picks the right one from the runtime identifier; the Core library only compiles against it.
 
 DuckDB works the same way: its native binaries for all platforms are a large download, so the console project includes `DuckDB.NET.Data.Full` and the Core library only compiles against it.
+
+For H2, the Core library includes the H2 engine, and the console project adds the Java runtime that opens local files (about 60 MB). Both are deployed to an `h2db` folder next to the executable; keep it there.
 
 ## Run
 
@@ -124,7 +126,7 @@ Run `Dnp.ScriptRunner --help` for the full list. The main options:
 
 | Option | Meaning |
 |---|---|
-| `-p`, `--provider` | PostgreSQL, SqlServer, Sqlite, MySQL, Oracle, DB2, Firebird or DuckDB (case-insensitive) |
+| `-p`, `--provider` | PostgreSQL, SqlServer, Sqlite, MySQL, Oracle, DB2, Firebird, DuckDB or H2 (case-insensitive) |
 | `-c`, `--connection` | Connection string. If omitted, read from the `SCRIPTRUNNER_CONNECTION` environment variable, which keeps passwords out of the command line |
 | `-d`, `--dir` | Scripts directory. With no files named, every `.sql`/`.txt` file in it runs in name order |
 | `file ...` | Specific `.sql` / `.txt` files to run, in order, relative to the scripts directory or absolute |
@@ -132,7 +134,7 @@ Run `Dnp.ScriptRunner --help` for the full list. The main options:
 | `--journal` | Record each applied `.sql` file (with a SHA-256 checksum) in a journal table and skip it on later runs |
 | `--journal-table <name>` | Journal table name, optionally `schema.table` (default `ScriptRunnerJournal`; created if missing). Used with `--journal` |
 | `--journal-mismatch fail\|warn` | When a journaled script has changed since it was applied: fail and stop the run (default), or skip it with a warning |
-| `--transaction-per-file` | Run each `.sql` file in a transaction and roll it back if any statement fails. MySQL and Oracle commit DDL implicitly, so `CREATE`/`ALTER`/`DROP` cannot be rolled back there |
+| `--transaction-per-file` | Run each `.sql` file in a transaction and roll it back if any statement fails. MySQL, Oracle and H2 commit DDL implicitly, so `CREATE`/`ALTER`/`DROP` cannot be rolled back there |
 | `--var Name=Value` | Replace `$(Name)` in scripts (repeatable). Names without a `--var` fall back to environment variables. Substitution only happens when at least one `--var` is given |
 | `--dry-run` | Show the statements that would run (after variables and embedded files are resolved) without executing anything |
 | `--separator go\|semicolon\|oracle-slash` | How scripts are split into statements (default: `GO` lines only) |
@@ -204,7 +206,7 @@ dotnet add package DoughnutsPublishing.ScriptRunner
 dotnet add reference path/to/Dnp.ScriptRunner/ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj
 ```
 
-If you use DuckDB, also add `DuckDB.NET.Data.Full`. If you use DB2, also add IBM's driver package for your platform (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on Linux). The full API reference, options table and more examples are in [ScriptRunner.Core/README.md](ScriptRunner.Core/README.md).
+If you use DuckDB, also add `DuckDB.NET.Data.Full`. To open local H2 files on machines without Java, also add `DoughnutsPublishing.H2DB.Server.Runtime.win-x64` or `.linux-x64`. If you use DB2, also add IBM's driver package for your platform (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on Linux). The full API reference, options table and more examples are in [ScriptRunner.Core/README.md](ScriptRunner.Core/README.md).
 
 
 ## Project layout
@@ -248,6 +250,7 @@ Each object is generated using the target database's own native DDL-reflection m
 | DB2 | `CREATE SCHEMA` | `SYSCAT.COLUMNS` + `SYSCAT.TABCONST` / `SYSCAT.REFERENCES` / `SYSCAT.INDEXES` | `SYSCAT.VIEWS` / `SYSCAT.ROUTINES` / `SYSCAT.TRIGGERS` (`TEXT` column) |
 | Firebird | Not applicable (no schema concept) | `RDB$RELATION_FIELDS` + `RDB$RELATION_CONSTRAINTS` / `RDB$INDICES` (statements separated by `GO`) | `RDB$RELATIONS` / `RDB$FUNCTIONS` / `RDB$PROCEDURES` / `RDB$TRIGGERS` stored source |
 | DuckDB | `CREATE SCHEMA IF NOT EXISTS` | Stored SQL from `duckdb_tables()` / `duckdb_indexes()` | `duckdb_views()` and macros from `duckdb_functions()` (DuckDB has no procedures or triggers) |
+| H2 | `CREATE SCHEMA IF NOT EXISTS` | H2's `SCRIPT` command (statements separated by `GO`) | Also from `SCRIPT`: views, aliases, triggers, domains, sequences and roles |
 | SQLite | Not applicable (no schema concept) | Original `CREATE TABLE` text from `sqlite_master` | Also read directly from `sqlite_master` (SQLite has no stored procedure/function concept) |
 
 If a particular object can't be scripted (for example, a permissions issue on one table), a `-- Failed to generate DDL for ...` comment is written in its place and generation continues with the remaining objects.
@@ -255,11 +258,13 @@ If a particular object can't be scripted (for example, a permissions issue on on
 **Provider notes:**
 - Firebird packages, DDL triggers, external tables and array columns are not scripted; a comment marks each one. Use `isql -x` for those.
 - DuckDB does not report the default values of macro parameters, so they are missing from the generated macros.
+- H2 users, and grants to them, are not scripted. H2 needs an administrator's connection to generate a script.
 
 **Notes on the data option:**
 - Values are formatted from each column's actual type (numbers unquoted, strings quoted and escaped, dates/binary formatted per provider).
 - SQL Server tables with an identity column are wrapped in `SET IDENTITY_INSERT ... ON/OFF` so the existing key values can be reinserted as-is.
-- Tables are scripted in the same order as the schema (alphabetical for most providers), which is **not** foreign-key-dependency aware — you may need to reorder statements or disable constraint checking when loading the data into a fresh database with FK relationships.
+- H2 data is wrapped in `SET REFERENTIAL_INTEGRITY FALSE/TRUE`, so foreign keys do not get in the way.
+- For other providers, tables are scripted in the same order as the schema (alphabetical for most providers), which is **not** foreign-key-dependency aware — you may need to reorder statements or disable constraint checking when loading the data into a fresh database with FK relationships.
 
 
 ## UI Prompt Examples
@@ -300,7 +305,7 @@ Follow existing coding styles and include unit/integration tests for new behavio
 
 ### Running the tests
 
-`dotnet test` runs the unit tests and the SQLite and DuckDB engine tests. The other database tests (`DatabaseIntegrationTests`) run against real PostgreSQL, SQL Server, MySQL and Firebird servers, and are skipped unless a connection string is set for that database. The `Database Tests` workflow runs them in CI against service containers. To run them locally with Docker:
+`dotnet test` runs the unit tests and the SQLite, DuckDB and H2 engine tests. The other database tests (`DatabaseIntegrationTests`) run against real PostgreSQL, SQL Server, MySQL and Firebird servers, and are skipped unless a connection string is set for that database. The `Database Tests` workflow runs them in CI against service containers. To run them locally with Docker:
 
 ```bash
 docker run -d --rm --name sr-pg -e POSTGRES_PASSWORD=ScriptRunner_Test1 -e POSTGRES_DB=srtest -p 5432:5432 postgres:17
