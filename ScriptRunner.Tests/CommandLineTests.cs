@@ -22,6 +22,22 @@ namespace Dnp.ScriptRunner.Tests
         }
 
         [TestMethod]
+        public void FindExamples_LooksNextToTheExecutable_WhenTheBaseDirectoryHasNone()
+        {
+            var root = Directory.CreateTempSubdirectory("sr-examples-").FullName;
+            try
+            {
+                var extracted = Path.Combine(root, "extracted");
+                var installed = Path.Combine(root, "installed");
+                var examples = Directory.CreateDirectory(Path.Combine(installed, "examples")).FullName;
+
+                Assert.AreEqual(examples, CommandLineMode.FindExamples(extracted, installed), "single-file build");
+                Assert.AreEqual(examples, CommandLineMode.FindExamples(installed, extracted), ".NET tool");
+            }
+            finally { Directory.Delete(root, recursive: true); }
+        }
+
+        [TestMethod]
         public void Applies_OnlyToOptionsOrThreePositionalArgs()
         {
             Assert.IsFalse(CommandLineMode.Applies(Array.Empty<string>()));

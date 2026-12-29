@@ -88,7 +88,16 @@ namespace Dnp.ScriptRunner
             string? CopyExamplesTo = null);
 
         /// <summary>The example scripts shipped next to the executable (release archives and the .NET tool).</summary>
-        internal static string ExamplesDirectory => Path.Combine(AppContext.BaseDirectory, "examples");
+        internal static string ExamplesDirectory => FindExamples(AppContext.BaseDirectory, Path.GetDirectoryName(Environment.ProcessPath));
+
+        // The single-file release build runs from a temporary folder, which is then the base directory; the examples stay
+        // next to the executable. For the .NET tool it is the other way round: only the base directory has them.
+        internal static string FindExamples(string baseDirectory, string? executableDirectory)
+        {
+            var examples = Path.Combine(baseDirectory, "examples");
+            if (Directory.Exists(examples) || executableDirectory == null) return examples;
+            return Path.Combine(executableDirectory, "examples");
+        }
 
         // Copies the bundled examples into a folder the user can browse and edit; the tool's own folder is not meant for that
         private static int CopyExamples(string target)
