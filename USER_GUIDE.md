@@ -28,6 +28,7 @@ The command-line examples in this guide use `Dnp.ScriptRunner`; with the .NET to
   Firebird
   DuckDB
   H2
+  DnPDB
 ```
 
 Use the arrow keys to pick a provider and press Enter. This guide continues with **PostgreSQL** as the example, but the same prompts appear for every supported provider.
@@ -253,7 +254,7 @@ With `--journal`, ScriptRunner keeps a table (`ScriptRunnerJournal` by default; 
 - If a recorded file's contents have changed, the run fails and stops, because the database and the scripts no longer agree. Pass `--journal-mismatch warn` to skip such files with a warning instead. A change of line endings only (CRLF/LF) is not a change.
 - Files are keyed by their path relative to the scripts directory, so keep that directory the same between runs.
 
-### Firebird, DuckDB and H2
+### Firebird, DuckDB, H2 and DnPDB
 
 **Firebird** (3 and later) accepts one statement per command:
 - Separate statements with `GO` lines, or use `--separator semicolon`. Procedures, functions and triggers that declare variables need `GO`, because the semicolons before `BEGIN` would split them. `SET TERM` is an isql command and is not supported.
@@ -267,6 +268,13 @@ With `--journal`, ScriptRunner keeps a table (`ScriptRunnerJournal` by default; 
 - A file can be open in one application at a time. Files written by an older H2 release may have to be upgraded with H2's own tools first.
 - Most DDL statements commit the current transaction, so they cannot be rolled back.
 - Generated scripts leave out users and grants to them, and need an administrator's connection.
+
+**DnPDB** ([DoughnutsPublishing.DnPDB](https://cccsdh.github.io/DoughnutsPublishing.DnPDB/)) is an embedded database written in .NET. Nothing else has to be installed:
+- `File=./app.db`, or just the path, opens a database file, created if missing. Other processes on the same computer can use the file at the same time. All data must fit in memory.
+- `Server=localhost;Database=app` connects to a running DnPDB server (the `dnpdb` tool). Server and client need the same version of DnPDB; this version of ScriptRunner has 2026.12.29.6.
+- `Database=name` without a server is in memory and gone when ScriptRunner ends, so on the command line it is only good for checking that scripts run.
+- Its SQL is ISO SQL: `FETCH FIRST 10 ROWS ONLY` rather than `LIMIT 10`. It has no stored procedures, functions or triggers. DDL can be rolled back.
+- Generated scripts start each sequence at its original start value, and leave out the minimum, maximum and cycle options of identity columns, because DnPDB does not report them.
 
 ### Other options
 

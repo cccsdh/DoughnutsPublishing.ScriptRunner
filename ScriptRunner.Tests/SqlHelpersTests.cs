@@ -10,13 +10,15 @@ namespace Dnp.ScriptRunner.Tests
         private static string[] Split(string sql, StatementSeparator mode) => SqlHelpers.SplitStatements(sql, mode).ToArray();
 
         [TestMethod]
-        public void FormatSqlLiteral_FirebirdAndDuckDb()
+        public void FormatSqlLiteral_FirebirdDuckDbAndDnpDb()
         {
             var bytes = new byte[] { 0x00, 0xFF };
             Assert.AreEqual("TRUE", SqlHelpers.FormatSqlLiteral(true, SqlLiteralProvider.Firebird));
             Assert.AreEqual("x'00FF'", SqlHelpers.FormatSqlLiteral(bytes, SqlLiteralProvider.Firebird));
             Assert.AreEqual("FALSE", SqlHelpers.FormatSqlLiteral(false, SqlLiteralProvider.DuckDb));
             Assert.AreEqual("from_hex('00FF')", SqlHelpers.FormatSqlLiteral(bytes, SqlLiteralProvider.DuckDb));
+            Assert.AreEqual("TRUE", SqlHelpers.FormatSqlLiteral(true, SqlLiteralProvider.DnpDb));
+            Assert.AreEqual("x'00FF'", SqlHelpers.FormatSqlLiteral(bytes, SqlLiteralProvider.DnpDb));
         }
 
         [TestMethod]

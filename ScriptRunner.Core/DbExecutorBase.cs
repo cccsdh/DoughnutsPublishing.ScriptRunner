@@ -25,7 +25,7 @@ namespace Dnp.ScriptRunner
         /// <summary>Creates (but does not open) the provider connection. Providers also keep a typed reference.</summary>
         protected abstract DbConnection CreateConnection(string connectionString);
 
-        /// <summary>Prefix for named parameters in SQL text ('@' for most providers, ':' for Oracle, '$' for DuckDB).</summary>
+        /// <summary>Prefix for named parameters in SQL text ('@' for most providers, ':' for Oracle and DnPDB, '$' for DuckDB).</summary>
         protected virtual string ParameterPrefix => "@";
 
         /// <summary>The name given to the parameter object. DuckDB wants it without the prefix used in the SQL text.</summary>

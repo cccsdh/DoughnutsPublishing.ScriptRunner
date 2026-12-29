@@ -1,7 +1,7 @@
 name: Database Tests
 
 # Runs the DatabaseIntegrationTests against real PostgreSQL, SQL Server, MySQL and Firebird servers (service containers).
-# DuckDB runs in-process and H2 in a Java process that the tests start. Oracle and DB2 are not covered: their images are too large or slow to start for every build.
+# DuckDB and DnPDB run in-process and H2 in a Java process that the tests start. Oracle and DB2 are not covered: their images are too large or slow to start for every build.
 
 on:
   push:
@@ -86,5 +86,5 @@ jobs:
         run: dotnet build ScriptRunner.Tests --configuration Release
 
       # The tests wait up to two minutes for each server to accept connections (SQL Server has no health check here)
-      - name: Test against PostgreSQL, SQL Server, MySQL, Firebird, DuckDB and H2
+      - name: Test against PostgreSQL, SQL Server, MySQL, Firebird, DuckDB, H2 and DnPDB
         run: dotnet test ScriptRunner.Tests --no-build --configuration Release --filter "TestCategory=Database" --verbosity normal

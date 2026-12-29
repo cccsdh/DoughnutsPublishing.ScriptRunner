@@ -1,0 +1,4 @@
+# DnPDB example: creates the Countries table, then loads the 20 most populous countries.
+# Languages for each country are embedded from ../languages/*.json via <DnPTxt> tags.
+./01_create_db_and_schema.sql   # Countries table
+./02_insert_countries.sql       # seed data

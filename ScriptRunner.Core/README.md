@@ -3,7 +3,7 @@
 The `Dnp.ScriptRunner.Core` library (namespace `Dnp.ScriptRunner`), published on NuGet as `DoughnutsPublishing.ScriptRunner`.
 
 **Embeddable SQL script runner for .NET.** Run `.sql` files, `.txt` script lists and inline SQL against
-**PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB, H2 and SQLite** directly from your own application, and generate
+**PostgreSQL, SQL Server, MySQL, Oracle, IBM DB2, Firebird, DuckDB, H2, DnPDB and SQLite** directly from your own application, and generate
 schema create scripts (DDL, optionally with data) from a live database.
 
 This is the same engine that powers the [ScriptRunner](https://cccsdh.github.io/DoughnutsPublishing.ScriptRunner/) console app's
@@ -22,7 +22,7 @@ Or reference the project from source:
 dotnet add reference path/to/Dnp.ScriptRunner/ScriptRunner.Core/Dnp.ScriptRunner.Core.csproj
 ```
 
-PostgreSQL, SQL Server, MySQL, Oracle, Firebird, H2 and SQLite drivers come with the package. **DB2 only:** IBM ships a separate
+PostgreSQL, SQL Server, MySQL, Oracle, Firebird, H2, DnPDB and SQLite drivers come with the package. **DB2 only:** IBM ships a separate
 driver per OS, so add the one for your platform yourself (`Net.IBM.Data.Db2` on Windows, `Net.IBM.Data.Db2-lnx` on
 Linux). Applications that never use DB2 don't need it. **DuckDB only:** its native binaries are a large
 download, so add `DuckDB.NET.Data.Full` 2.x yourself if you use it. **H2 files only:** opening a local
@@ -43,6 +43,13 @@ file needs Java 11 or later, either installed or shipped with your application b
 - A file can be open in one application at a time. Files written by an older H2 release may have to be upgraded with H2's own tools first.
 - Most DDL statements commit the current transaction, so they cannot be rolled back.
 - Generated scripts leave out users and grants to them, and need an administrator's connection.
+
+**DnPDB** ([DoughnutsPublishing.DnPDB](https://cccsdh.github.io/DoughnutsPublishing.DnPDB/)) is an embedded database written in .NET. Nothing else has to be installed:
+- `File=./app.db`, or just the path, opens a database file, created if missing. Other processes on the same computer can use the file at the same time. All data must fit in memory.
+- `Server=localhost;Database=app` connects to a running DnPDB server (the `dnpdb` tool). Server and client need the same version of DnPDB; this version of ScriptRunner has 2026.12.29.6.
+- `Database=name` is a database in the memory of your process, shared by every connection that uses the name while at least one is open. Useful in tests.
+- Its SQL is ISO SQL: `FETCH FIRST 10 ROWS ONLY` rather than `LIMIT 10`. It has no stored procedures, functions or triggers. DDL can be rolled back.
+- Generated scripts start each sequence at its original start value, and leave out the minimum, maximum and cycle options of identity columns, because DnPDB does not report them.
 
 ## Run a folder of scripts
 
@@ -106,6 +113,21 @@ await SqlScriptRunner.RunSqlAsync(
     INSERT OR IGNORE INTO Settings VALUES ('version', '1');
     """);
 ```
+
+## Test your scripts in memory
+
+A [DnPDB](https://cccsdh.github.io/DoughnutsPublishing.DnPDB/) database can live in the memory of your process, so a test can run the real scripts without a server or a file:
+
+```csharp
+using var database = new DnpDbConnection("Database=test");   // using DoughnutsPublishing.DnPDB;
+database.Open();                                             // the database stays while this connection is open
+
+var result = await SqlScriptRunner.RunAsync(
+    new ScriptRunOptions(DatabaseProvider.DnPDB, "Database=test") { ScriptDirectory = "sql" });
+// Look at the tables through "database"
+```
+
+The scripts must be ISO SQL that DnPDB understands.
 
 ## Generate a schema create script
 
