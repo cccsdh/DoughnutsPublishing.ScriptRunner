@@ -1,3 +1,4 @@
+using DoughnutsPublishing.DnPDB;
 using DoughnutsPublishing.H2DB;
 using DoughnutsPublishing.H2DB.Server;
 using DuckDB.NET.Data;
@@ -21,7 +22,7 @@ namespace Dnp.ScriptRunner.Tests
     /// Runs the engine against real PostgreSQL, SQL Server, MySQL and Firebird servers. Each provider's tests run only
     /// when its connection string is in the environment (SCRIPTRUNNER_TEST_POSTGRES, SCRIPTRUNNER_TEST_SQLSERVER,
     /// SCRIPTRUNNER_TEST_MYSQL, SCRIPTRUNNER_TEST_FIREBIRD), as in the database-tests workflow; otherwise they are
-    /// reported as skipped. DuckDB and H2 need no server, so their tests always run, against temporary files.
+    /// reported as skipped. DuckDB, H2 and DnPDB need no server, so their tests always run, against temporary files.
     /// The H2 file starts as a copy of the default H2 test database when this machine has one: the file named by
     /// H2DB_TEST_DATABASE, or the one that build/testdb/convert.sh in the DoughnutsPublishing.H2DB repository creates.
     /// Every test uses its own uniquely named tables, so runs never see each other's data.
@@ -63,6 +64,7 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.Firebird)]
         [DataRow(DatabaseProvider.DuckDB)]
         [DataRow(DatabaseProvider.H2)]
+        [DataRow(DatabaseProvider.DnPDB)]
         public async Task Journal_AppliesEachScriptOnce(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -94,6 +96,7 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.Firebird)]
         [DataRow(DatabaseProvider.DuckDB)]
         [DataRow(DatabaseProvider.H2)]
+        [DataRow(DatabaseProvider.DnPDB)]
         public async Task Journal_ChangedScriptStopsTheRun(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -118,6 +121,7 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.Firebird)]
         [DataRow(DatabaseProvider.DuckDB)]
         [DataRow(DatabaseProvider.H2)]
+        [DataRow(DatabaseProvider.DnPDB)]
         public async Task TransactionPerFile_RollsBackFailedFile(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -142,6 +146,7 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.SqlServer)]
         [DataRow(DatabaseProvider.Firebird)]
         [DataRow(DatabaseProvider.DuckDB)]
+        [DataRow(DatabaseProvider.DnPDB)]
         public async Task TransactionPerFile_RollsBackDdl_WhereSupported(DatabaseProvider provider)
         {
             var cs = await ConnectionFor(provider);
@@ -164,6 +169,7 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.Firebird, "42000")]
         [DataRow(DatabaseProvider.DuckDB, "Catalog")]
         [DataRow(DatabaseProvider.H2, "42S02")]
+        [DataRow(DatabaseProvider.DnPDB, "42P01")]
         public async Task Failure_ReportsProviderErrorCode(DatabaseProvider provider, string expectedCode)
         {
             var cs = await ConnectionFor(provider);
@@ -187,6 +193,8 @@ namespace Dnp.ScriptRunner.Tests
         [DataRow(DatabaseProvider.DuckDB, StatementSeparator.GoOnly)]
         [DataRow(DatabaseProvider.H2, StatementSeparator.Semicolon)]
         [DataRow(DatabaseProvider.H2, StatementSeparator.GoOnly)]
+        [DataRow(DatabaseProvider.DnPDB, StatementSeparator.Semicolon)]
+        [DataRow(DatabaseProvider.DnPDB, StatementSeparator.GoOnly)]
         public async Task SeparatorsAndVariables_Work(DatabaseProvider provider, StatementSeparator separator)
         {
             var cs = await ConnectionFor(provider);
@@ -478,6 +486,142 @@ namespace Dnp.ScriptRunner.Tests
             AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.Firebird, cs), "SELECT 1 FROM RDB$DATABASE;\nGO\n-- the end\n"));
         }
 
+        [TestMethod]
+        public async Task DnpDb_GeneratedScriptRecreatesTheDatabase()
+        {
+            var source = $"File={Path.Combine(_dir, "source.db")};Close Delay=0";
+            var target = $"File={Path.Combine(_dir, "target.db")};Close Delay=0";
+            const string setup = """
+                CREATE SCHEMA "Sales";
+                CREATE SEQUENCE order_no START WITH 1000 INCREMENT BY 5;
+                CREATE SEQUENCE "Sales".countdown AS INTEGER START WITH -1 INCREMENT BY -1 MINVALUE -10 CYCLE;
+                CREATE SEQUENCE down INCREMENT BY -1;
+
+                CREATE TABLE zone (code CHAR(3) PRIMARY KEY, title VARCHAR(40) DEFAULT 'it''s new' NOT NULL, CONSTRAINT ok CHECK (title <> ''));
+                -- The same check name in two tables, and a table that sorts before the one it refers to
+                CREATE TABLE "Sales"."Order" (
+                    id INTEGER GENERATED ALWAYS AS IDENTITY (START WITH 10 INCREMENT BY 2) PRIMARY KEY,
+                    number BIGINT DEFAULT NEXT VALUE FOR order_no,
+                    zone CHAR(3) REFERENCES PUBLIC.zone ON DELETE CASCADE ON UPDATE SET NULL,
+                    amount NUMERIC(10,2) NOT NULL,
+                    doubled NUMERIC(12,2) GENERATED ALWAYS AS (amount * 2),
+                    ref VARCHAR(10),
+                    CONSTRAINT ok CHECK (amount > 0 AND ref <> 'x)y'),
+                    CONSTRAINT one_ref UNIQUE NULLS NOT DISTINCT (ref));
+                CREATE UNIQUE INDEX by_number ON "Sales"."Order" (number, id);
+                CREATE TABLE a_note (number BIGINT, id INTEGER, FOREIGN KEY (number, id) REFERENCES "Sales"."Order" (number, id));
+                -- Rows that refer to later ones
+                CREATE TABLE staff (id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, boss INTEGER REFERENCES staff);
+                CREATE TABLE types (
+                    b BOOLEAN, t TINYINT, s SMALLINT, i BIGINT, n NUMERIC(20,4), f DECFLOAT, r REAL, d DOUBLE PRECISION, c CLOB, bi BINARY(2), vb VARBINARY(9), bl BLOB,
+                    da DATE, ti TIME(3), ts TIMESTAMP(7), tz TIMESTAMP(3) WITH TIME ZONE, ym INTERVAL YEAR TO MONTH, ds INTERVAL DAY(3) TO SECOND(6), se INTERVAL SECOND(4,2), u UUID, j JSON);
+
+                CREATE VIEW z_base AS SELECT id, amount FROM "Sales"."Order";
+                CREATE VIEW a_total (total) AS SELECT SUM(amount) FROM z_base;
+
+                INSERT INTO zone (code) VALUES ('N'), ('S');
+                INSERT INTO "Sales"."Order" (zone, amount, ref) VALUES ('N', 1.50, 'a;b'), ('S', 2, NULL);
+                INSERT INTO a_note SELECT number, id FROM "Sales"."Order";
+                INSERT INTO staff VALUES (1, 3), (2, 1), (3, NULL);
+                INSERT INTO types VALUES (TRUE, -5, 7, -9223372036854775807, 12.3400, 1.5E-10, 0.1, 1E300, 'line 1
+                line ''2'' é', X'00FF', X'', X'0A', DATE '2026-12-29', TIME '23:59:59.123', TIMESTAMP '2026-01-02 03:04:05.1234567',
+                    TIMESTAMP '2026-01-02 03:04:05.5+02:00', INTERVAL '-1-02' YEAR TO MONTH, INTERVAL '3 04:05:06.789' DAY TO SECOND, INTERVAL '12.25' SECOND,
+                    UUID '00112233-4455-6677-8899-aabbccddeeff', '{"a": "it''s"}');
+                INSERT INTO types (b) VALUES (FALSE);
+                """;
+            AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.DnPDB, source), setup));
+
+            var script = SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.DnPDB, source, includeData: true);
+            Assert.DoesNotContain("-- Failed", script);
+            AssertSucceeded(await SqlScriptRunner.RunSqlAsync(new ScriptRunOptions(DatabaseProvider.DnPDB, target), script));
+            Assert.AreEqual(WithoutTimestamps(script), WithoutTimestamps(SqlScriptRunner.GenerateSchemaScript(DatabaseProvider.DnPDB, target, includeData: true)));
+
+            using var original = (DnpDbConnection)Open(DatabaseProvider.DnPDB, source);
+            using var rebuilt = (DnpDbConnection)Open(DatabaseProvider.DnPDB, target);
+            foreach (var table in new[] { "zone", "\"Sales\".\"Order\"", "a_note", "staff", "types", "a_total" })
+                Assert.AreEqual(AllValues(original, table), AllValues(rebuilt, table), table);
+
+            // Identity columns carry on after the rows that were loaded
+            rebuilt.Execute("INSERT INTO \"Sales\".\"Order\" (amount, ref) VALUES (9, 'new')");
+            using var cmd = rebuilt.CreateCommand();
+            cmd.CommandText = "SELECT MAX(id) FROM \"Sales\".\"Order\"";
+            Assert.AreEqual(14, cmd.ExecuteScalar());
+        }
+
+        private static string AllValues(DnpDbConnection connection, string table)
+        {
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"SELECT * FROM {table}";
+            using var reader = cmd.ExecuteReader();
+            var values = new List<string>();
+            while (reader.Read())
+                for (var i = 0; i < reader.FieldCount; i++)
+                    values.Add(reader.GetValue(i) is byte[] bytes ? Convert.ToHexString(bytes) : System.Text.Json.JsonSerializer.Serialize(reader.GetValue(i)));
+            return string.Join("|", values);
+        }
+
+        [TestMethod]
+        public void DnpDb_ReferenceOrder_FindsCircles()
+        {
+            (string, string) a = ("S", "a"), b = ("S", "b"), c = ("S", "c");
+            CollectionAssert.AreEqual(new[] { c, b, a }, DnpDbExecutor.InReferenceOrder([a, b, c], t => t == a ? [a, b, c] : t == b ? [c] : [], out var circular));
+            Assert.IsFalse(circular);
+            Assert.HasCount(2, DnpDbExecutor.InReferenceOrder([a, b], t => t == a ? [b] : [a], out circular));
+            Assert.IsTrue(circular);
+        }
+
+        [TestMethod]
+        public async Task DnpDb_RunsTheShippedExample_InAStrictDatabaseToo()
+        {
+            var examples = Path.Combine(AppContext.BaseDirectory, "examples", "dnpdb");
+            // A plain path, as for SQLite
+            var file = Path.Combine(_dir, "World.db");
+            var options = new ScriptRunOptions(DatabaseProvider.DnPDB, file) { ScriptDirectory = examples, Files = ["dnpdb_Scripts.txt"], JournalTable = "Journal" };
+            AssertSucceeded(await SqlScriptRunner.RunAsync(options));
+            Assert.HasCount(2, (await SqlScriptRunner.RunAsync(options)).SkippedFiles);
+            using (var db = Open(DatabaseProvider.DnPDB, $"File={file};Close Delay=0"))
+            using (var cmd = db.CreateCommand())
+            {
+                cmd.CommandText = "SELECT COUNT(*) FROM Countries WHERE Languages IS NOT NULL";
+                Assert.AreEqual(20L, Convert.ToInt64(cmd.ExecuteScalar()));
+            }
+
+            // Strict databases accept ISO SQL only, which must not get in the way of the journal
+            Write("001.sql", "CREATE TABLE t (id INTEGER)");
+            AssertSucceeded(await SqlScriptRunner.RunAsync(Options(DatabaseProvider.DnPDB, "Database=:memory:;Strict=true", "Journal")));
+        }
+
+        [TestMethod]
+        public async Task DnpDb_ReachesDatabasesInMemoryAndOnAServer()
+        {
+            using var server = DnpServer.Start(new DnpServerOptions { Port = 0 });
+            var name = $"sr_{_id}";
+            // The server shares this process's databases in memory, so both connection strings are the same database
+            using var keep = Open(DatabaseProvider.DnPDB, $"Database={name}");
+            Write("001.sql", "CREATE TABLE t (id INTEGER)");
+            AssertSucceeded(await SqlScriptRunner.RunAsync(Options(DatabaseProvider.DnPDB, server.ConnectionString(name), "Journal")));
+            Assert.HasCount(1, (await SqlScriptRunner.RunAsync(Options(DatabaseProvider.DnPDB, $"Database={name}", "Journal"))).SkippedFiles);
+        }
+
+        [TestMethod]
+        [DataRow("CLOB")]
+        [DataRow("JSON")]
+        public async Task DnpDb_WorkflowUpsertInsertsThenUpdates(string jsonType)
+        {
+            var cs = await ConnectionFor(DatabaseProvider.DnPDB);
+            Exec(DatabaseProvider.DnPDB, $"DROP TABLE IF EXISTS Workflows; CREATE TABLE Workflows (Name VARCHAR(50), JsonDefinition {jsonType}, IsProduction INT, IsActive INT, IsValid INT, CreatedAt TIMESTAMP, UpdatedAt TIMESTAMP, Version INT)");
+            foreach (var version in new[] { 1, 2 })
+            {
+                Write("wf.json", $"{{ \"v\": {version} }}");
+                Write("001.sql", $"INSERT INTO Workflows (Name, JsonDefinition, IsProduction, IsActive, IsValid, CreatedAt, UpdatedAt, Version) VALUES ('w', <DnPJson>wf.json</DnPJson>, 0, 1, 1, NOW(), NOW(), {version})");
+                var options = Options(DatabaseProvider.DnPDB, cs, journal: null);
+                options.EnableWorkflowUpsert = true;
+                AssertSucceeded(await SqlScriptRunner.RunAsync(options));
+                CollectionAssert.AreEqual(new[] { $"{{\"v\":{version}}}" }, Rows(DatabaseProvider.DnPDB, $"SELECT JsonDefinition FROM Workflows WHERE Version = {version}"));
+            }
+            Assert.AreEqual(1L, Scalar(DatabaseProvider.DnPDB, "SELECT COUNT(*) FROM Workflows"));
+        }
+
         // ---- helpers ----
 
         private string NewFirebirdDatabase(string cs, string name)
@@ -494,6 +638,8 @@ namespace Dnp.ScriptRunner.Tests
             string.Join("\n", script.ReplaceLineEndings("\n").Split('\n').Where(l => !l.StartsWith("-- Generated:")));
 
         private static readonly string DuckDbFile = Path.Combine(Path.GetTempPath(), $"sr-dbtests-{Guid.NewGuid():N}.duckdb");
+
+        private static readonly string DnpDbFile = Path.Combine(Path.GetTempPath(), $"sr-dbtests-{Guid.NewGuid():N}.db");
 
         private static readonly string H2File = Path.Combine(Path.GetTempPath(), $"sr-dbtests-{Guid.NewGuid():N}");
 
@@ -518,6 +664,7 @@ namespace Dnp.ScriptRunner.Tests
         public static async Task DeleteDatabaseFiles()
         {
             File.Delete(DuckDbFile);
+            File.Delete(DnpDbFile);
             if (H2Engine.IsValueCreated) await (await H2Engine.Value).DisposeAsync();
             File.Delete(H2File + ".mv.db");
             File.Delete(H2File + ".trace.db");
@@ -527,6 +674,8 @@ namespace Dnp.ScriptRunner.Tests
             ? $"Data Source={DuckDbFile}"
             : provider == DatabaseProvider.H2
             ? $"File={H2File};User=sa;Create=true"
+            : provider == DatabaseProvider.DnPDB
+            ? $"File={DnpDbFile};Close Delay=0"
             : Environment.GetEnvironmentVariable(provider switch
         {
             DatabaseProvider.Firebird => "SCRIPTRUNNER_TEST_FIREBIRD",
@@ -574,6 +723,7 @@ namespace Dnp.ScriptRunner.Tests
                 DatabaseProvider.MySQL => new MySqlConnection(cs),
                 DatabaseProvider.Firebird => new FbConnection(cs),
                 DatabaseProvider.DuckDB => new DuckDBConnection(cs),
+                DatabaseProvider.DnPDB => new DnpDbConnection(cs),
                 _ => throw new ArgumentOutOfRangeException(nameof(provider))
             };
             conn.Open();

@@ -23,7 +23,8 @@ namespace Dnp.ScriptRunner
         DB2,
         Firebird,
         DuckDB,
-        H2
+        H2,
+        DnPDB
     }
 
     /// <summary>What to do after a statement fails.</summary>

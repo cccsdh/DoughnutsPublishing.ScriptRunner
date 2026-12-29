@@ -41,6 +41,10 @@ examples/
     01_create_db_and_schema.sql
     02_insert_countries.sql
     h2_Scripts.txt
+  dnpdb/ (Verified)
+    01_create_db_and_schema.sql
+    02_insert_countries.sql
+    dnpdb_Scripts.txt
 
 
 Instructions:
@@ -121,7 +125,7 @@ You can customize embedded markers and detection via `script-runner-settings.jso
 Behavior notes
 
 - When JSON/XML detection causes parsing errors, the runner logs an error and skips the upsert for that statement.
-- For JSON columns (Postgres `jsonb`, MySQL `JSON`) the runner normalizes the JSON before inlining; for text/clob columns the JSON string is inserted as-is (but validated if detection/marker indicates JSON).
+- For JSON columns (Postgres `jsonb`, MySQL and DnPDB `JSON`) the runner normalizes the JSON before inlining; for text/clob columns the JSON string is inserted as-is (but validated if detection/marker indicates JSON).
 
 Scripts index files:
 

@@ -22,7 +22,8 @@ namespace Dnp.ScriptRunner
         Oracle,
         Db2,
         Firebird,
-        DuckDb
+        DuckDb,
+        DnpDb
     }
 
     static class SqlHelpers
@@ -35,7 +36,7 @@ namespace Dnp.ScriptRunner
             switch (value)
             {
                 case bool b:
-                    return provider is SqlLiteralProvider.Postgres or SqlLiteralProvider.Firebird or SqlLiteralProvider.DuckDb ? (b ? "TRUE" : "FALSE") : (b ? "1" : "0");
+                    return provider is SqlLiteralProvider.Postgres or SqlLiteralProvider.Firebird or SqlLiteralProvider.DuckDb or SqlLiteralProvider.DnpDb ? (b ? "TRUE" : "FALSE") : (b ? "1" : "0");
                 case byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal:
                     return Convert.ToString(value, CultureInfo.InvariantCulture) ?? "NULL";
                 case DateTime dt:
@@ -51,7 +52,7 @@ namespace Dnp.ScriptRunner
                     {
                         SqlLiteralProvider.Postgres => $"decode('{hex}', 'hex')",
                         SqlLiteralProvider.Oracle => $"HEXTORAW('{hex}')",
-                        SqlLiteralProvider.Db2 or SqlLiteralProvider.Firebird => $"x'{hex}'",
+                        SqlLiteralProvider.Db2 or SqlLiteralProvider.Firebird or SqlLiteralProvider.DnpDb => $"x'{hex}'",
                         SqlLiteralProvider.DuckDb => $"from_hex('{hex}')",
                         _ => "0x" + hex
                     };
@@ -61,6 +62,30 @@ namespace Dnp.ScriptRunner
                     var s = value.ToString() ?? string.Empty;
                     return "'" + s.Replace("'", "''") + "'";
             }
+        }
+
+        /// <summary>
+        /// Orders statements so that each comes after the ones it mentions by name, for databases that keep no
+        /// record of what a view or macro uses. DuckDB lists them alphabetically once a file has been reopened, DnPDB always.
+        /// </summary>
+        internal static List<string> InDependencyOrder(IReadOnlyList<(string Name, string Sql)> items)
+        {
+            var ordered = new List<string>();
+            var visited = new HashSet<int>();
+
+            void Visit(int index)
+            {
+                if (!visited.Add(index)) return;
+                for (var i = 0; i < items.Count; i++)
+                {
+                    if (!visited.Contains(i) && Regex.IsMatch(items[index].Sql, $@"(?<!\w){Regex.Escape(items[i].Name)}(?!\w)", RegexOptions.IgnoreCase))
+                        Visit(i);
+                }
+                ordered.Add(items[index].Sql);
+            }
+
+            for (var i = 0; i < items.Count; i++) Visit(i);
+            return ordered;
         }
 
         // Splits a script into statements on lines containing only "GO"

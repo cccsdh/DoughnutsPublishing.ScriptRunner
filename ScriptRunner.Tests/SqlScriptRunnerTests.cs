@@ -146,6 +146,8 @@ namespace Dnp.ScriptRunner.Tests
             Assert.AreEqual(DatabaseProvider.Firebird, p);
             Assert.IsTrue(SqlScriptRunner.TryParseProvider("duckdb", out p));
             Assert.AreEqual(DatabaseProvider.DuckDB, p);
+            Assert.IsTrue(SqlScriptRunner.TryParseProvider("dnpdb", out p));
+            Assert.AreEqual(DatabaseProvider.DnPDB, p);
             Assert.IsFalse(SqlScriptRunner.TryParseProvider("Access", out _));
             Assert.IsFalse(SqlScriptRunner.TryParseProvider("99", out _));
         }

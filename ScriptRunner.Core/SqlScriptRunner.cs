@@ -136,6 +136,7 @@ namespace Dnp.ScriptRunner
             DatabaseProvider.Firebird => new FirebirdExecutor(),
             DatabaseProvider.DuckDB => CreateDuckDbExecutor(),
             DatabaseProvider.H2 => new H2Executor(),
+            DatabaseProvider.DnPDB => new DnpDbExecutor(),
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Unsupported database provider")
         };
 
